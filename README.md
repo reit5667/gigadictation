@@ -29,6 +29,8 @@ up to you.
 
 1. Open Shortcuts and create a shortcut named `GigaDictation`.
 2. Add **Toggle GigaDictation**. Keep **Add to Notes File** off and **Open When Run** off.
+   Set **Language** to **Russian (GigaAM)**, or leave **App setting** to use the model chosen
+   in the app.
 3. Add **If** (Toggle GigaDictation *has any value*) and inside it **Copy to Clipboard**
    with the output of Toggle GigaDictation.
 
@@ -38,8 +40,9 @@ up to you.
    the folder that holds your note. In Obsidian this is a folder of your vault, for
    example in iCloud Drive. Set the file name, `Inbox.md` by default. It is created
    if it is missing.
-2. Duplicate the shortcut above, name it `GigaDictation Notes` and turn **Add to Notes
-   File** on. Keep Copy to Clipboard if you also want the text on the clipboard.
+2. Duplicate the shortcut above, name it `GigaDictation Notes`, turn **Add to Notes
+   File** on and set **Language** to **English (Parakeet)**. Keep Copy to Clipboard if you
+   also want the text on the clipboard.
 
 Each dictation is added to the end of the file as one list item:
 
@@ -47,19 +50,39 @@ Each dictation is added to the end of the file as one list item:
 - [2026-12-13 14:05] Call the bank about the card
 ```
 
-The shortcut that **stops** the recording decides where the text goes. Start with either
-one, stop with the Notes shortcut to send the text to your file.
+### How the two shortcuts combine
+
+Each dictation gets two choices, made by two different runs of the shortcut:
+
+- The shortcut that **starts** the recording decides the **language** (its Language setting).
+- The shortcut that **stops** the recording decides **where the text goes** (its Add to Notes
+  File setting).
+
+With the two shortcuts above, a single tap is Russian and clipboard only, a double tap is
+English and also the notes file. Every mix works:
+
+| Start with | Stop with | Language | Text goes to |
+| --- | --- | --- | --- |
+| single tap | single tap | Russian | clipboard |
+| single tap | double tap | Russian | clipboard and notes file |
+| double tap | single tap | English | clipboard |
+| double tap | double tap | English | clipboard and notes file |
+
+While recording, the Dynamic Island and the Lock Screen tell you which language to speak
+("Speak English" or "Говорите по-русски"), and a small **RU** or **EN** sits next to the
+microphone.
+
+Language only matters in the shortcut that starts the recording. It is ignored when a
+shortcut stops it. If you want one language for everything, set both shortcuts to it.
 
 ### 3. Assign a button
 
 - **Action Button:** Settings → Action Button → Shortcut → `GigaDictation`.
 - **AssistiveTouch (on-screen button):** Settings → Accessibility → Touch →
   AssistiveTouch → Custom Actions. Set **Single-Tap** to `GigaDictation` and
-  **Double-Tap** to `GigaDictation Notes`. Either tap starts the recording. To stop, one tap
-  puts the text on the clipboard, and two taps also add it to your notes file (and to the
-  clipboard too, as long as the Notes shortcut keeps its Copy to Clipboard step). With both
-  taps assigned, iOS waits a moment after the first tap to see if a second one follows, so
-  a start by single tap is slightly delayed.
+  **Double-Tap** to `GigaDictation Notes`. See the table above for what each start and stop
+  does. With both taps assigned, iOS waits a moment after the first tap to see if a second one
+  follows, so a start by single tap is slightly delayed.
 - Any other way to run a shortcut works too, such as Back Tap or Control Center.
 
 ## Run it on your own iPhone
@@ -172,6 +195,8 @@ error and propose a fix before trying something else.
 
 1. Откройте «Команды» и создайте команду `GigaDictation`.
 2. Добавьте **Toggle GigaDictation**. **Add to Notes File** и «Открыть при запуске» выключены.
+   В **Language** выберите **Russian (GigaAM)** или оставьте **App setting**, тогда будет
+   модель, выбранная в приложении.
 3. Добавьте **Если** («Toggle GigaDictation» *есть любое значение*), а внутри него
    **Скопировать в буфер обмена** с выходом «Toggle GigaDictation».
 
@@ -180,8 +205,9 @@ error and propose a fix before trying something else.
 1. В приложении откройте **Настройки → Advanced → Notes file → Choose notes folder** и выберите
    папку, где лежит ваш файл. В Obsidian это папка вашего хранилища, например в iCloud Drive.
    Задайте имя файла, по умолчанию `Inbox.md`. Если файла нет, он создаётся.
-2. Продублируйте команду выше, назовите её `GigaDictation Notes` и включите **Add to Notes File**.
-   Копирование в буфер можно оставить, если нужно и оно.
+2. Продублируйте команду выше, назовите её `GigaDictation Notes`, включите **Add to Notes File**
+   и в **Language** выберите **English (Parakeet)**. Копирование в буфер можно оставить,
+   если нужно и оно.
 
 Каждая диктовка дописывается в конец файла одним пунктом списка:
 
@@ -189,19 +215,38 @@ error and propose a fix before trying something else.
 - [2026-12-13 14:05] Позвонить в банк по поводу карты
 ```
 
-Куда пойдёт текст, решает та Команда, которая **останавливает** запись. Начать можно любой,
-а остановить Командой для заметок, чтобы текст попал в файл.
+### Как сочетаются две Команды
+
+У каждой диктовки два выбора, и делают их два разных запуска:
+
+- Команда, которая **начинает** запись, выбирает **язык** (её настройка Language).
+- Команда, которая **останавливает** запись, выбирает, **куда пойдёт текст** (её настройка
+  Add to Notes File).
+
+С двумя Командами выше одно касание — русский и только буфер, двойное — английский и ещё
+файл заметок. Работают любые сочетания:
+
+| Начать | Остановить | Язык | Текст попадает в |
+| --- | --- | --- | --- |
+| одно касание | одно касание | русский | буфер |
+| одно касание | двойное касание | русский | буфер и файл заметок |
+| двойное касание | одно касание | английский | буфер |
+| двойное касание | двойное касание | английский | буфер и файл заметок |
+
+Во время записи Dynamic Island и экран блокировки подсказывают, на каком языке говорить
+(«Говорите по-русски» или «Speak English»), а рядом с микрофоном стоит метка **RU** или **EN**.
+
+Настройка Language важна только у той Команды, которая начинает запись, при остановке она
+игнорируется. Если нужен один язык для всего, выберите его в обеих Командах.
 
 ### 3. Назначить кнопку
 
 - **Action Button:** Настройки → Action Button → Команда → `GigaDictation`.
 - **AssistiveTouch (экранная кнопка):** Настройки → Универсальный доступ → Касание →
   AssistiveTouch → Свои действия. **Одно касание** — `GigaDictation`, **Двойное касание** —
-  `GigaDictation Notes`. Запись начинается любым из касаний. Чтобы остановить: одно касание
-  кладёт текст в буфер обмена, два касания ещё и добавляют его в файл заметок (и в буфер тоже,
-  пока в Команде для заметок остаётся шаг «Скопировать в буфер обмена»). Когда назначены оба
-  касания, iOS после первого ненадолго ждёт второго, поэтому старт одним касанием чуть
-  задерживается.
+  `GigaDictation Notes`. Что делает каждое начало и остановка, смотрите в таблице выше.
+  Когда назначены оба касания, iOS после первого ненадолго ждёт второго, поэтому старт одним
+  касанием чуть задерживается.
 - Подойдёт и любой другой способ запуска Команды, например Back Tap или Пункт управления.
 
 ## Запуск на своём iPhone

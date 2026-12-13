@@ -9,6 +9,18 @@ import AppIntents
 ///
 /// The type lives in `Shared` because the Live Activity's button needs it, but it always runs
 /// inside the app, never inside the widget extension.
+/// Which language this run dictates in. `appSetting` keeps the model chosen in the app.
+enum DictationLanguageChoice: String, AppEnum {
+    case appSetting, russian, english
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Language"
+    static let caseDisplayRepresentations: [DictationLanguageChoice: DisplayRepresentation] = [
+        .appSetting: "App setting",
+        .russian: "Russian (GigaAM)",
+        .english: "English (Parakeet)",
+    ]
+}
+
 struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Toggle GigaDictation"
     static let description = IntentDescription(
@@ -22,6 +34,10 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
     @Parameter(title: "Add to Notes File", description: "Also adds the text to the notes file chosen in the app.", default: false)
     var addToNotes: Bool
 
+    /// Decided by the run that starts the recording. Not set, the model chosen in the app is used.
+    @Parameter(title: "Language", description: "Which speech model listens, picked when the recording starts.", default: .appSetting)
+    var language: DictationLanguageChoice
+
     @available(iOS 27.0, *)
     static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
@@ -32,7 +48,7 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
         // Only a failed start is worth coming to the front for. A failed stop keeps the recording available for retry.
         let wasStarting = controller.phase == .idle
         do {
-            switch try await controller.toggleFromIntent(addToNotes: addToNotes) {
+            switch try await controller.toggleFromIntent(addToNotes: addToNotes, model: speechModel) {
             case .started: return .result(value: nil)
             case .finished(let text): return .result(value: text)
             }
@@ -48,7 +64,7 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
                 return .result(value: nil)
             default: break
             }
-            try await controller.startAfterComingToFront()
+            try await controller.startAfterComingToFront(model: speechModel)
             return .result(value: nil)
         }
         #else
@@ -57,6 +73,14 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
     }
 
     #if APP_TARGET
+    private var speechModel: SpeechModel? {
+        switch language {
+        case .appSetting: nil
+        case .russian: .gigaAMV3
+        case .english: .parakeetV3
+        }
+    }
+
     /// Only problems from before the microphone started that having the app in front can sort out.
     private static func foregroundCanHelp(_ error: any Error) -> Bool {
         switch error {

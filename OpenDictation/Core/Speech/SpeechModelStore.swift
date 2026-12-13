@@ -36,6 +36,11 @@ final class SpeechModelStore {
     private(set) var statuses: [SpeechModel: Status]
     /// The model dictations use. Only a ready one can be picked.
     private(set) var selected: SpeechModel
+    /// A model for the dictation under way only, picked by the shortcut that started it.
+    /// The saved choice above is left alone.
+    var oneRecordModel: SpeechModel?
+    /// The model the next transcription uses.
+    var active: SpeechModel { oneRecordModel ?? selected }
 
     private let engines: [SpeechModel: any LocalSpeechEngine]
     private let save: (SpeechModel) -> Void
@@ -81,17 +86,17 @@ final class SpeechModelStore {
 
     /// Dictation can wait for preparation already in progress.
     var canListen: Bool {
-        status(of: selected).isUsable
+        status(of: active).isUsable
     }
 
     /// True while the model in use is being prepared. The main screen says so.
     var isPreparing: Bool {
-        status(of: selected) == .preparing
+        status(of: active) == .preparing
     }
 
     /// An unavailable model cannot accept a dictation.
     var engine: (any LocalSpeechEngine)? {
-        canListen ? engines[selected] : nil
+        canListen ? engines[active] : nil
     }
 
     func select(_ model: SpeechModel) {
@@ -107,7 +112,7 @@ final class SpeechModelStore {
     func hasFiles(_ model: SpeechModel) -> Bool { engines[model]?.isDownloaded == true }
 
     var unavailableError: LocalSpeechError {
-        if case .failed(let reason) = status(of: selected) { return .failed(reason) }
+        if case .failed(let reason) = status(of: active) { return .failed(reason) }
         return .notDownloaded
     }
 
@@ -174,7 +179,7 @@ final class SpeechModelStore {
     /// Returns the task that is under way, so the caller (or a test) can wait for the end.
     @discardableResult
     func prepareIfNeeded(_ moment: PreparationRule.Moment = .appInFront) -> Task<Void, Never>? {
-        prepareIfNeeded(for: selected, moment)
+        prepareIfNeeded(for: active, moment)
     }
 
     private func prepareIfNeeded(for model: SpeechModel, _ moment: PreparationRule.Moment = .appInFront) -> Task<Void, Never>? {

@@ -30,6 +30,40 @@ struct SpeechModelStoreTests {
         }
     }
 
+    // MARK: - One recording in another model
+
+    /// The shortcut that started the recording picks the language. The saved choice stays.
+    @Test func aModelForOneRecordDoesNotChangeTheSavedChoice() {
+        let store = SpeechModelStore(
+            engines: [.gigaAMV3: FakeSpeechEngine(downloaded: true), .parakeetV3: FakeSpeechEngine(downloaded: true)],
+            selected: .gigaAMV3,
+            save: { [world] in world.remembered = $0 },
+            prepared: .scratch(),
+            isInFront: { true })
+
+        store.oneRecordModel = .parakeetV3
+        #expect(store.active == .parakeetV3)
+        #expect(store.selected == .gigaAMV3)
+        #expect(store.engine != nil)
+        #expect(world.remembered == nil)
+
+        store.oneRecordModel = nil
+        #expect(store.active == .gigaAMV3)
+    }
+
+    @Test func aModelThatIsNotSetUpCannotListenEvenWhenTheSavedOneCan() {
+        let store = SpeechModelStore(
+            engines: [.gigaAMV3: FakeSpeechEngine(downloaded: true), .parakeetV3: FakeSpeechEngine(downloaded: false)],
+            selected: .gigaAMV3,
+            save: { _ in },
+            prepared: .scratch(),
+            isInFront: { true })
+
+        store.oneRecordModel = .parakeetV3
+        #expect(!store.canListen)
+        #expect(store.engine == nil)
+    }
+
     // MARK: - What is set up
 
     @Test func statusComesFromLocalFiles() {

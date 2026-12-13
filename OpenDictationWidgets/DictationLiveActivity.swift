@@ -25,7 +25,7 @@ struct DictationLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(state.phase.title)
+                    Text(state.headline)
                         .font(.headline)
                         .lineLimit(1)
                 }
@@ -33,7 +33,12 @@ struct DictationLiveActivity: Widget {
                     ExpandedBottom(state: state)
                 }
             } compactLeading: {
-                PhaseIcon(phase: state.phase)
+                HStack(spacing: 3) {
+                    PhaseIcon(phase: state.phase)
+                    if state.phase == .recording, let mark = state.languageMark {
+                        Text(mark).font(.caption2.weight(.bold)).foregroundStyle(.white)
+                    }
+                }
             } compactTrailing: {
                 switch state.phase {
                 case .recording: ElapsedTime(since: state.startedAt).frame(maxWidth: 42)
@@ -100,7 +105,7 @@ private struct LockScreenView: View {
             PhaseIcon(phase: state.phase)
                 .font(.title2)
             VStack(alignment: .leading, spacing: 2) {
-                Text(state.phase.title)
+                Text(state.headline)
                     .font(.headline)
                     .foregroundStyle(.white)
                 if let detail = state.detail, state.phase != .recording {
@@ -142,6 +147,13 @@ private struct ElapsedTime: View {
         Text(timerInterval: since...since.addingTimeInterval(60 * 60), countsDown: false)
             .monospacedDigit()
             .multilineTextAlignment(.trailing)
+    }
+}
+
+private extension DictationActivityAttributes.ContentState {
+    /// While recording, the language to speak, so a shortcut that picks one says which.
+    var headline: String {
+        phase == .recording ? (prompt ?? phase.title) : phase.title
     }
 }
 

@@ -107,10 +107,10 @@ final class DictationController {
 
     /// For the Action Button. iOS gives an intent about 30 seconds, so a slow answer is not waited
     /// for: the work carries on and the text lands in the app's Recent list.
-    func toggleFromIntent(addToNotes: Bool = false) async throws -> Outcome {
+    func toggleFromIntent(addToNotes: Bool = false, model: SpeechModel? = nil) async throws -> Outcome {
         switch phase {
         case .idle:
-            try start(requireLiveActivity: true)
+            try start(model: model, requireLiveActivity: true)
             // Only the shortcut comes this way, so it is set up and the main screen can drop its steps.
             SetupProgress.markDone()
             return .started
@@ -132,19 +132,20 @@ final class DictationController {
     }
 
     /// Used after the intent has brought the app to the front because the background start failed.
-    func startAfterComingToFront() async throws {
+    func startAfterComingToFront(model: SpeechModel? = nil) async throws {
         if AVAudioApplication.shared.recordPermission == .undetermined {
             _ = await AVAudioApplication.requestRecordPermission()
         }
-        try start(requireLiveActivity: true)
+        try start(model: model, requireLiveActivity: true)
         SetupProgress.markDone()
     }
 
     /// - Parameter requireLiveActivity: iOS ends a recording that an intent started unless a
     ///   Live Activity is showing, so the intent refuses to record without one.
-    func start(requireLiveActivity: Bool = false) throws {
+    func start(model: SpeechModel? = nil, requireLiveActivity: Bool = false) throws {
         guard phase == .idle else { throw DictationError.busy }
         addsToNotes = false
+        speechModels.oneRecordModel = model
         do {
             guard OnboardingState.hasCompletedOnboarding else { throw DictationError.needsFirstSteps }
             guard speechModels.canListen else { throw speechModels.unavailableError }
@@ -238,7 +239,7 @@ final class DictationController {
         defer { background.end() }
 
         do {
-            let model = speechModels.selected
+            let model = speechModels.active
             guard let engine = speechModels.engine else { throw speechModels.unavailableError }
             var stopwatch = DictationStopwatch(provider: model)
             let spoken = try await engine.transcribe(fileURL: fileURL, languageCode: model.languageCode)
@@ -281,6 +282,7 @@ final class DictationController {
             if fileURL == unsent.url { hasUnsentRecording = false }
 
             addsToNotes = false
+            speechModels.oneRecordModel = nil
             phase = .idle
             lastMessage = .copied(note: noteFailure)
             await closeActivity(.copied, startedAt: startedAt, detail: text)
@@ -352,7 +354,12 @@ final class DictationController {
 
     private func startActivity(startedAt: Date) {
         endActivityNow()
-        let state = DictationActivityAttributes.ContentState(phase: .recording, startedAt: startedAt)
+        var state = DictationActivityAttributes.ContentState(phase: .recording, startedAt: startedAt)
+        switch speechModels.active.languageCode {
+        case "ru": state.prompt = "Говорите по-русски"; state.languageMark = "RU"
+        case "en": state.prompt = "Speak English"; state.languageMark = "EN"
+        default: break
+        }
         activity = (try? Activity.request(
             attributes: DictationActivityAttributes(),
             content: ActivityContent(state: state, staleDate: nil))
