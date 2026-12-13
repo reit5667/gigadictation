@@ -7,7 +7,7 @@ struct HomeTopBar: View {
 
     var body: some View {
         HStack(spacing: HomeStyle.rowSpacing) {
-            Text("Open Dictation")
+            Text("GigaDictation")
                 .font(HomeStyle.nameFont)
                 .foregroundStyle(HomeStyle.text)
                 .frame(maxWidth: .infinity, alignment: .leading)

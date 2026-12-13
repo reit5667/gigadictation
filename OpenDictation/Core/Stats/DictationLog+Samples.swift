@@ -32,7 +32,7 @@ extension DictationLog {
                 let speech: Double = switch provider {
                 case .openAI: 0.9 + audio * 0.035
                 case .elevenLabs: 1.1 + audio * 0.05
-                case .parakeetV3: 0.5 + audio * 0.06
+                case .gigaAMV3, .parakeetV3: 0.5 + audio * 0.06
                 case .whisperLargeTurbo: 1.6 + audio * 0.3
                 }
                 let hasTextStep = index % 3 != 0

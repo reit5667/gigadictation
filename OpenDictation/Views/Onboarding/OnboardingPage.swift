@@ -21,7 +21,7 @@ struct OnboardingPage: Sendable {
     /// A plain link under the button.
     var link: FooterLink?
 
-    /// In the order they are shown. The consent page is last, so nobody can finish without it.
+    /// The last page introduces the available languages and offline model downloads.
     static let all = [talk, yours, consent]
 
     static let talk = OnboardingPage(
@@ -38,44 +38,34 @@ struct OnboardingPage: Sendable {
 
     static let yours = OnboardingPage(
         id: "yours",
-        title: "Your keys.\nYour phone.",
+        title: "Your voice.\nYour phone.",
         tiles: [
-            OnboardingTile(picture: .symbol("key.fill"), label: "Your own key"),
+            OnboardingTile(picture: .symbol("globe"), label: "Russian and English"),
             OnboardingTile(picture: .phoneWithWaveform, label: "On-device models"),
             OnboardingTile(picture: .crossedOut("person.fill"), label: "No account"),
             OnboardingTile(picture: .crossedOut("server.rack"), label: "No servers"),
             OnboardingTile(picture: .crossedOut("chart.bar.fill"), label: "No analytics"),
             OnboardingTile(
                 picture: .symbol("chevron.left.forwardslash.chevron.right"),
-                label: "Open source",
+                label: "Based on Open Dictation",
                 url: AppLinks.repository),
         ],
         columns: 2,
         buttonTitle: "Continue")
 
-    /// The disclosure and permission that App Store guideline 5.1.2(i) asks for before anything
-    /// is sent to a third-party AI service. The two captions are the whole disclosure: change
-    /// them only together with the privacy policy.
     static let consent = OnboardingPage(
         id: "consent",
-        title: "Where your\nvoice goes",
+        title: "Dictate offline",
         tiles: [
-            OnboardingTile(
-                picture: .symbol("cloud.fill"),
-                label: "Cloud",
-                caption: "Goes to OpenAI or ElevenLabs, with your key"),
-            OnboardingTile(
-                picture: .symbol("iphone"),
-                label: "On device",
-                caption: "Stays on this iPhone. A 494 MB download."),
+            OnboardingTile(picture: .symbol("waveform"), label: "GigaAM", caption: "Russian · 224 MB"),
+            OnboardingTile(picture: .symbol("waveform"), label: "Parakeet", caption: "English · 494 MB"),
         ],
         columns: 2,
         wideTile: OnboardingTile(
             picture: .symbol("checkmark.shield.fill"),
-            label: "We never receive it",
+            label: "Audio and text stay on this iPhone",
             look: .good),
-        buttonTitle: "I agree",
-        link: FooterLink(title: "Privacy policy", url: AppLinks.privacyPolicy))
+        buttonTitle: "Get started")
 }
 
 /// One tile on a page: a picture over a few words.

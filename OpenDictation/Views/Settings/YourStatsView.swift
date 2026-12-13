@@ -15,7 +15,7 @@ struct YourStatsView: View {
                 List {
                     headline(stats.total)
                     numbers(stats)
-                    cost(stats)
+                    if Pricing.cost(of: stats.allTime).total > 0 { cost(stats) }
                     clearSection
                 }
             } else {
@@ -79,7 +79,7 @@ struct YourStatsView: View {
         } header: {
             Text("Estimated cost")
         } footer: {
-            Text("ElevenLabs tells the app what each dictation cost. OpenAI tells it the seconds it billed, counted at \(StatsFormat.dollars(Pricing.openAISpeechPerMinute)) a minute (its price in \(Pricing.checked)), plus a little for styles and spoken instructions. On-device models are free. Your real bill can still differ.")
+            Text("Estimates for previous cloud dictations imported into this history.")
         }
     }
 

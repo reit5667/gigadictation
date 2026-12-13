@@ -1,0 +1,58 @@
+include:
+  - project.yml
+
+name: GigaDictationWithKeyboard
+
+settings:
+  base:
+    GIGADICTATION_APP_GROUP: group.com.vsharavin.gigadictation
+
+targets:
+  OpenDictation:
+    sources:
+      - KeyboardShared
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APP_TARGET DICTATION_KEYBOARD
+    entitlements:
+      path: Config/GigaDictationAppGroup.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(GIGADICTATION_APP_GROUP)
+    dependencies:
+      - target: DictationKeyboard
+
+  OpenDictationTests:
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DICTATION_KEYBOARD
+
+  DictationKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - DictationKeyboard
+      - KeyboardShared
+    info:
+      path: DictationKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: GigaDictation
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrimaryLanguage: mul
+            RequestsOpenAccess: false
+    entitlements:
+      path: Config/GigaDictationAppGroup.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(GIGADICTATION_APP_GROUP)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vsharavin.gigadictation.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES

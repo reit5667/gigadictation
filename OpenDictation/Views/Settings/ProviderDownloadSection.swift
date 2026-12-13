@@ -25,17 +25,16 @@ struct ProviderDownloadSection: View {
                 .accessibilityElement(children: .combine)
                 Button("Cancel") { store.cancelDownload(model) }
             case .ready:
-                deleteButton
+                if !store.isBundled(model) { deleteButton }
             case .preparing:
                 // iOS is reading the files right now.
-                deleteButton.disabled(true)
+                if !store.isBundled(model) { deleteButton.disabled(true) }
             case .failed:
-                Button("Try again") { store.download(model) }
-                // A download that stopped halfway keeps its files so it can carry on. This clears them.
-                deleteButton
+                Button(store.hasFiles(model) ? "Retry preparation" : "Retry download") { store.download(model) }
+                if !store.isBundled(model) { deleteButton }
             }
         } header: {
-            Text("Download")
+            Text(store.isBundled(model) ? "Included in this build" : "Download")
         } footer: {
             Text("Your voice stays on this iPhone, and it works offline. Keep the app open while it downloads. After an update, open the app once so it can prepare the model again. A dictation before that takes much longer.")
         }

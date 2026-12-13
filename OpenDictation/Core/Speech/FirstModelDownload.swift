@@ -8,14 +8,12 @@ import os
 /// screen offers a button instead.
 @MainActor
 enum FirstModelDownload {
-    /// Of the two models that run on the phone, the smaller and much faster one.
-    static let model = SpeechModel.parakeetV3
     /// Free space to ask for: the files, the copy iOS prepares from them, and room to spare.
     static let neededBytes: Int64 = 2_500_000_000
 
     static let startedKey = "firstModel.startedByItself"
 
-    private static let log = Logger(subsystem: "dev.yako.open-dictation", category: "first-model")
+    private static let log = Logger(subsystem: "com.vsharavin.gigadictation", category: "first-model")
 
     /// Starts the download when that is safe. Called after the welcome pages and whenever the
     /// app comes to the front, so a phone that was on mobile data gets it later, on Wi-Fi.
@@ -26,14 +24,15 @@ enum FirstModelDownload {
     static func startIfSensible(
         store: SpeechModelStore = .shared,
         defaults: UserDefaults = .standard,
-        hasAgreed: () -> Bool = { OnboardingState.hasAgreedToCloudProcessing },
+        hasAgreed: () -> Bool = { OnboardingState.hasCompletedOnboarding },
         freeBytes: () -> Int64 = { FirstModelDownload.freeBytes() },
         isOnCheapNetwork: () async -> Bool = { await FirstModelDownload.isOnCheapNetwork() }
     ) async {
+        let model = store.selected
         func isWanted() -> Bool {
             // Only a phone that has nothing to listen with, and only once: a download the user
             // cancelled does not start again by itself.
-            hasAgreed() && !store.canListen && store.status(of: model) == .notSetUp
+            hasAgreed() && store.selected == model && !store.canListen && store.status(of: model) == .notSetUp
                 && !defaults.bool(forKey: startedKey)
         }
         guard isWanted() else { return }
@@ -54,8 +53,9 @@ enum FirstModelDownload {
         store: SpeechModelStore = .shared,
         isOnCheapNetwork: () async -> Bool = { await FirstModelDownload.isOnCheapNetwork() }
     ) async {
+        let model = store.selected
         func isWanted() -> Bool {
-            guard !store.canListen, case .failed = store.status(of: model) else { return false }
+            guard store.selected == model, !store.canListen, !store.hasFiles(model), case .failed = store.status(of: model) else { return false }
             return true
         }
         guard isWanted(), await isOnCheapNetwork() else { return }

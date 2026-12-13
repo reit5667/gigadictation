@@ -1,14 +1,11 @@
 import SwiftUI
 
-/// The first thing a new user needs: something that listens. On Wi-Fi the on-device model
-/// downloads by itself (`FirstModelDownload`) and this card shows how far it is. Otherwise one
-/// tap starts it. People who bring a key go to Settings instead. The card is gone as soon as a
-/// provider is ready.
+/// Shows how to install or prepare the selected speech model.
 struct SpeechModelCard: View {
     let store: SpeechModelStore
-    let useOwnKey: () -> Void
+    let openSettings: () -> Void
 
-    static let model = FirstModelDownload.model
+    private var model: SpeechModel { store.selected }
 
     var body: some View {
         VStack(alignment: .leading, spacing: HomeStyle.rowSpacing) {
@@ -20,7 +17,7 @@ struct SpeechModelCard: View {
                     .background(HomeStyle.softTint, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Speech model")
+                    Text(model.name)
                         .font(HomeStyle.rowFont)
                         .foregroundStyle(HomeStyle.text)
                     Text(detail)
@@ -36,15 +33,15 @@ struct SpeechModelCard: View {
             if case .downloading(let progress) = status {
                 ProgressView(value: progress)
             } else {
-                Button(action: useOwnKey) {
-                    Text("Use my own key instead")
+                Button(action: openSettings) {
+                    Text("Choose dictation language")
                         .font(HomeStyle.captionFont)
                         .foregroundStyle(HomeStyle.tint)
                         .frame(minHeight: HomeStyle.touchTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressedDimStyle())
-                .accessibilityIdentifier("home.useOwnKey")
+                .accessibilityIdentifier("home.chooseLanguage")
             }
         }
         .padding(HomeStyle.rowPadding)
@@ -52,9 +49,9 @@ struct SpeechModelCard: View {
         .background(HomeStyle.card, in: RoundedRectangle(cornerRadius: HomeStyle.rowCornerRadius, style: .continuous))
     }
 
-    private var status: SpeechModelStore.Status { store.status(of: Self.model) }
+    private var status: SpeechModelStore.Status { store.status(of: model) }
 
-    private var size: String { Self.model.sizeLabel ?? "" }
+    private var size: String { model.sizeLabel ?? "" }
 
     private var detail: String {
         switch status {
@@ -67,14 +64,14 @@ struct SpeechModelCard: View {
     @ViewBuilder private var action: some View {
         switch status {
         case .notSetUp:
-            Button("Download") { store.download(Self.model) }
+            Button("Download") { store.download(model) }
                 .buttonStyle(PillButtonStyle())
                 .accessibilityIdentifier("home.downloadModel")
         case .failed:
-            Button("Try again") { store.download(Self.model) }
+            Button(store.hasFiles(model) ? "Retry preparation" : "Retry download") { store.download(model) }
                 .buttonStyle(PillButtonStyle())
         case .downloading:
-            Button("Cancel") { store.cancelDownload(Self.model) }
+            Button("Cancel") { store.cancelDownload(model) }
                 .font(HomeStyle.rowFont)
                 .frame(minHeight: HomeStyle.touchTarget)
         case .ready, .preparing:

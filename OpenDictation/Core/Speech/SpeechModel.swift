@@ -1,12 +1,27 @@
 import Foundation
 
-/// The ways to turn speech into text: two in the cloud, two on the phone.
-/// A short fixed list on purpose, not a model catalogue.
+/// Dictation models and the legacy provider IDs used in saved statistics.
 enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
     case openAI
     case elevenLabs
+    case gigaAMV3
     case parakeetV3
     case whisperLargeTurbo
+
+    static let dictationModels: [Self] = [.gigaAMV3, .parakeetV3, .whisperLargeTurbo]
+
+    static func selection(saved: String?, languageCode: String?) -> Self {
+        if let saved, let model = Self(rawValue: saved), model.isOnDevice { return model }
+        return languageCode == "en" ? .parakeetV3 : .gigaAMV3
+    }
+
+    var languageCode: String {
+        switch self {
+        case .gigaAMV3: "ru"
+        case .parakeetV3: "en"
+        case .whisperLargeTurbo, .openAI, .elevenLabs: ""
+        }
+    }
 
     var id: String { rawValue }
 
@@ -14,6 +29,7 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .openAI: "OpenAI"
         case .elevenLabs: "ElevenLabs"
+        case .gigaAMV3: "GigaAM v3"
         case .parakeetV3: "Parakeet V3"
         case .whisperLargeTurbo: "Whisper Large Turbo"
         }
@@ -22,7 +38,7 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
     var isOnDevice: Bool {
         switch self {
         case .openAI, .elevenLabs: false
-        case .parakeetV3, .whisperLargeTurbo: true
+        case .gigaAMV3, .parakeetV3, .whisperLargeTurbo: true
         }
     }
 
@@ -30,26 +46,9 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
     var sizeLabel: String? {
         switch self {
         case .openAI, .elevenLabs: nil
+        case .gigaAMV3: "224 MB"
         case .parakeetV3: "494 MB"
         case .whisperLargeTurbo: "632 MB"
-        }
-    }
-
-    /// Where a cloud model's key is kept in the Keychain. An on-device model needs none.
-    var keychainAccount: String? {
-        switch self {
-        case .openAI: KeychainStore.apiKeyAccount
-        case .elevenLabs: KeychainStore.elevenLabsKeyAccount
-        case .parakeetV3, .whisperLargeTurbo: nil
-        }
-    }
-
-    /// The key a cloud model listens with, when one is saved.
-    var savedKey: String? {
-        switch self {
-        case .openAI: AppSettings.apiKey
-        case .elevenLabs: AppSettings.elevenLabsKey
-        case .parakeetV3, .whisperLargeTurbo: nil
         }
     }
 
@@ -58,7 +57,8 @@ enum SpeechModel: String, CaseIterable, Identifiable, Sendable {
     func makeEngine() -> (any LocalSpeechEngine)? {
         switch self {
         case .openAI, .elevenLabs: nil
-        case .parakeetV3: OneAtATime(ParakeetEngine(folder: folder))
+        case .gigaAMV3: OneAtATime(GigaAMV3Engine(folder: folder))
+        case .parakeetV3: OneAtATime(ParakeetEngine(folder: folder, bundledFolder: ParakeetEngine.bundledAssetFolder))
         case .whisperLargeTurbo: OneAtATime(WhisperEngine(folder: folder))
         }
     }

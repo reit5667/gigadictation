@@ -10,12 +10,12 @@ import AppIntents
 /// The type lives in `Shared` because the Live Activity's button needs it, but it always runs
 /// inside the app, never inside the widget extension.
 struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
-    static let title: LocalizedStringResource = "Toggle Dictation"
+    static let title: LocalizedStringResource = "Toggle GigaDictation"
     static let description = IntentDescription(
         "Starts listening. Run it again to stop and get the text of what you said.")
 
     /// Runs without opening the app, but may bring the app forward when it has to
-    /// (first-time microphone permission, missing key, or iOS refusing the microphone in the background).
+    /// (first-time microphone permission, model setup, or iOS refusing the microphone in the background).
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
     @available(iOS 27.0, *)
@@ -25,8 +25,7 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String?> {
         #if APP_TARGET
         let controller = DictationController.shared
-        // Only a failed start is worth coming to the front for. A failed stop (no network, or an
-        // on-device model that gave up) must not end in a fresh recording.
+        // Only a failed start is worth coming to the front for. A failed stop keeps the recording available for retry.
         let wasStarting = controller.phase == .idle
         do {
             switch try await controller.toggleFromIntent() {
@@ -39,10 +38,9 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
             else { throw error }
 
             try await continueInForeground(alwaysConfirm: false)
-            // With a missing key or unfinished first steps the app's own screen now shows what to do.
+            // The app shows how to finish setup or recover the selected model.
             switch error {
-            case OpenAIError.missingKey, ElevenLabsError.missingKey,
-                 DictationController.DictationError.needsFirstSteps:
+            case is LocalSpeechError, DictationController.DictationError.needsFirstSteps:
                 return .result(value: nil)
             default: break
             }
@@ -61,8 +59,7 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
         case DictationController.DictationError.needsMicrophonePermission,
              DictationController.DictationError.needsFirstSteps: true
         case is DictationController.DictationError: false
-        case OpenAIError.missingKey, ElevenLabsError.missingKey: true
-        case is OpenAIError, is ElevenLabsError: false
+        case is LocalSpeechError: true
         // Anything else is the audio system refusing to start in the background.
         default: true
         }

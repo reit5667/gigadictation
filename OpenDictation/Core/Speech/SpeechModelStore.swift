@@ -2,7 +2,7 @@ import Observation
 import os
 import UIKit
 
-/// Knows which speech models are set up (key saved, or model on the phone) and which one
+/// Knows which speech models are on the phone and which one
 /// dictations use. Downloads and deletes the on-device ones, and prepares the one in use again
 /// after an update.
 @MainActor
@@ -18,7 +18,7 @@ final class SpeechModelStore {
     }()
 
     enum Status: Equatable {
-        /// No key saved yet, or the model is not on the phone.
+        /// The model is unavailable on this phone.
         case notSetUp
         case downloading(progress: Double)
         case ready
@@ -27,7 +27,7 @@ final class SpeechModelStore {
         case preparing
         case failed(String)
 
-        /// True when dictations can use the model: its key is saved, or its files are on the phone.
+        /// True when the local engine can accept a dictation.
         var isUsable: Bool {
             self == .ready || self == .preparing
         }
@@ -36,12 +36,8 @@ final class SpeechModelStore {
     private(set) var statuses: [SpeechModel: Status]
     /// The model dictations use. Only a ready one can be picked.
     private(set) var selected: SpeechModel
-    /// The model that was in use until it stopped being ready and OpenAI took over.
-    /// Kept so the screens can say what happened.
-    private(set) var fellBackFrom: SpeechModel?
 
     private let engines: [SpeechModel: any LocalSpeechEngine]
-    private let hasKey: (SpeechModel) -> Bool
     private let save: (SpeechModel) -> Void
     private let prepared: PreparedModels
     private let isInFront: () -> Bool
@@ -50,19 +46,17 @@ final class SpeechModelStore {
     /// The one preparation that is under way, if any.
     private var preparation: Task<Void, Never>?
 
-    private static let log = Logger(subsystem: "dev.yako.open-dictation", category: "prepare")
+    private static let log = Logger(subsystem: "com.vsharavin.gigadictation", category: "prepare")
 
     /// - Parameters:
     ///   - engines: one per on-device model. Tests pass fakes.
-    ///   - hasKey: whether a cloud model's key is saved.
     ///   - save: remembers the choice for the next launch.
     ///   - prepared: which models were loaded since the app or iOS last changed.
     ///   - isInFront: whether the app is on the screen.
     ///   - freeBytes: how much room the phone has.
     init(
-        engines: [SpeechModel: any LocalSpeechEngine] = SpeechModel.allCases.reduce(into: [:]) { $0[$1] = $1.makeEngine() },
+        engines: [SpeechModel: any LocalSpeechEngine] = SpeechModel.dictationModels.reduce(into: [:]) { $0[$1] = $1.makeEngine() },
         selected: SpeechModel = AppSettings.speechModel,
-        hasKey: @escaping (SpeechModel) -> Bool = { $0.savedKey != nil },
         save: @escaping (SpeechModel) -> Void = { AppSettings.speechModel = $0 },
         prepared: PreparedModels = .standard,
         // Not `== .active`: at the moment the app comes to the front iOS still calls it inactive.
@@ -70,26 +64,22 @@ final class SpeechModelStore {
         freeBytes: @escaping () -> Int64 = { FirstModelDownload.freeBytes() }
     ) {
         self.engines = engines
-        self.hasKey = hasKey
         self.save = save
         self.prepared = prepared
         self.isInFront = isInFront
         self.freeBytes = freeBytes
-        self.selected = selected
-        statuses = SpeechModel.allCases.reduce(into: [:]) { statuses, model in
-            let isReady = engines[model]?.isDownloaded ?? hasKey(model)
+        self.selected = SpeechModel.selection(saved: selected.rawValue, languageCode: nil)
+        statuses = SpeechModel.dictationModels.reduce(into: [:]) { statuses, model in
+            let isReady = engines[model]?.isDownloaded == true
             statuses[model] = isReady ? .ready : .notSetUp
         }
-        // The choice comes back with an iCloud restore, but the model files do not.
-        fallBackIfNeeded()
     }
 
     func status(of model: SpeechModel) -> Status {
         statuses[model] ?? .notSetUp
     }
 
-    /// False when the model in use still needs its key. True while it is being prepared: it can
-    /// be used, it is only slow right now.
+    /// Dictation can wait for preparation already in progress.
     var canListen: Bool {
         status(of: selected).isUsable
     }
@@ -99,7 +89,7 @@ final class SpeechModelStore {
         status(of: selected) == .preparing
     }
 
-    /// The engine to dictate with, or nil when a cloud model does the listening.
+    /// An unavailable model cannot accept a dictation.
     var engine: (any LocalSpeechEngine)? {
         canListen ? engines[selected] : nil
     }
@@ -107,24 +97,29 @@ final class SpeechModelStore {
     func select(_ model: SpeechModel) {
         guard status(of: model).isUsable else { return }
         selected = model
-        fellBackFrom = nil
         save(model)
         // It may have been downloaded before the last update and not used since.
         prepareIfNeeded()
     }
 
-    /// Call after a key was saved or removed: the Keychain does not announce changes.
-    func keysChanged() {
-        for model in SpeechModel.allCases where !model.isOnDevice {
-            statuses[model] = hasKey(model) ? .ready : .notSetUp
-        }
-        fallBackIfNeeded()
+    func isBundled(_ model: SpeechModel) -> Bool { engines[model]?.isBundled == true }
+
+    func hasFiles(_ model: SpeechModel) -> Bool { engines[model]?.isDownloaded == true }
+
+    var unavailableError: LocalSpeechError {
+        if case .failed(let reason) = status(of: selected) { return .failed(reason) }
+        return .notDownloaded
     }
 
     /// Starts the download and returns its task, so a test can wait for the end.
     @discardableResult
     func download(_ model: SpeechModel) -> Task<Void, Never>? {
         guard let engine = engines[model], downloads[model] == nil, !status(of: model).isUsable else { return nil }
+        if engine.isDownloaded {
+            guard preparation == nil, downloads.isEmpty else { return nil }
+            statuses[model] = .ready
+            return prepareIfNeeded(for: model)
+        }
         statuses[model] = .downloading(progress: 0)
         SpeechModel.keepModelsOutOfBackup()
         let task = Task {
@@ -135,8 +130,7 @@ final class SpeechModelStore {
                 statuses[model] = .ready
                 // The download has loaded the model once, so there is nothing left to prepare.
                 prepared.markPrepared(model)
-                // Nothing could listen yet (no key, no other model), so the new model takes over
-                // and a first download needs no second tap. Otherwise the user's choice stands.
+                // The first usable download takes over so it can be used immediately.
                 if !canListen { select(model) }
             } catch {
                 if Task.isCancelled {
@@ -164,11 +158,10 @@ final class SpeechModelStore {
 
     func delete(_ model: SpeechModel) {
         // Not while it is being prepared: iOS is reading the files.
-        guard let engine = engines[model], downloads[model] == nil, status(of: model) != .preparing else { return }
+        guard let engine = engines[model], downloads[model] == nil, !engine.isBundled, status(of: model) != .preparing else { return }
         try? engine.delete()
         statuses[model] = engine.isDownloaded ? .ready : .notSetUp
         if !engine.isDownloaded { prepared.forget(model) }
-        fallBackIfNeeded()
     }
 
     // MARK: - Preparing after an update
@@ -181,11 +174,14 @@ final class SpeechModelStore {
     /// Returns the task that is under way, so the caller (or a test) can wait for the end.
     @discardableResult
     func prepareIfNeeded(_ moment: PreparationRule.Moment = .appInFront) -> Task<Void, Never>? {
-        let model = selected
+        prepareIfNeeded(for: selected, moment)
+    }
+
+    private func prepareIfNeeded(for model: SpeechModel, _ moment: PreparationRule.Moment = .appInFront) -> Task<Void, Never>? {
         // One model at a time, and not next to a download, which ends by loading a model too.
         let decision = PreparationRule.decide(
             moment,
-            status: engines[model] == nil ? nil : status(of: model),
+            status: moment == .chargingWindow ? chargingStatus(of: model) : status(of: model),
             needsPreparing: prepared.needsPreparing(model),
             isBusy: preparation != nil || !downloads.isEmpty,
             isInFront: isInFront(),
@@ -205,12 +201,13 @@ final class SpeechModelStore {
             do {
                 try await engine.prepare()
                 prepared.markPrepared(model)
+                statuses[model] = .ready
                 Self.log.info("Prepared \(model.rawValue, privacy: .public) in \(Self.seconds(since: start), format: .fixed(precision: 1), privacy: .public) s")
             } catch {
-                // The model is as usable as before, and the next moment tries again.
+                prepared.forget(model)
+                statuses[model] = Task.isCancelled ? .ready : .failed("Could not prepare \(model.name). \(error.localizedDescription)")
                 Self.log.error("Could not prepare \(model.rawValue, privacy: .public) after \(Self.seconds(since: start), format: .fixed(precision: 1), privacy: .public) s: \(error.localizedDescription, privacy: .public)")
             }
-            statuses[model] = .ready
             preparation = nil
             keepScreenOn()
             // Another model may have been put in use meanwhile. That happens on the screen, so
@@ -227,21 +224,19 @@ final class SpeechModelStore {
     var needsChargingWindow: Bool {
         let model = selected
         return PreparationRule.needsWindow(
-            status: engines[model] == nil ? nil : status(of: model),
+            status: chargingStatus(of: model),
             needsPreparing: prepared.needsPreparing(model))
+    }
+
+    private func chargingStatus(of model: SpeechModel) -> Status {
+        let status = status(of: model)
+        if case .failed = status, hasFiles(model) { return .ready }
+        return status
     }
 
     private static func seconds(since start: ContinuousClock.Instant) -> Double {
         let took = ContinuousClock.now - start
         return Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
-    }
-
-    /// OpenAI is the one that stays in use without being ready: the main screen then asks for its key.
-    private func fallBackIfNeeded() {
-        guard selected != .openAI, !canListen else { return }
-        fellBackFrom = selected
-        selected = .openAI
-        save(.openAI)
     }
 
     /// Progress arrives from other threads and can land late, after the download has ended.

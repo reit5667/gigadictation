@@ -10,16 +10,8 @@ struct AboutView: View {
             }
 
             Section {
-                WebLink(title: "Report a problem", url: AppLinks.issues)
-            } footer: {
-                Text("Something not working? Tell us here. It opens in your browser and needs a GitHub account.")
-            }
-
-            Section {
-                WebLink(title: "Privacy policy", url: AppLinks.privacyPolicy)
-                WebLink(title: "Source code", url: AppLinks.repository)
-            } footer: {
-                Text("Both open in your browser. Open Dictation is open source under the MIT License.")
+                Text("Audio and transcripts are processed on this iPhone. Model downloads use a network connection.")
+                WebLink(title: "Open Dictation source", url: AppLinks.repository)
             }
 
             Section {

@@ -11,41 +11,41 @@ struct OnboardingStateTests {
     @Test func aFreshInstallNeedsOnboardingAndHasNotAgreed() {
         let state = makeState()
         #expect(state.needsOnboarding)
-        #expect(!state.hasAgreedToCloudProcessing)
-        #expect(state.cloudConsentDate == nil)
+        #expect(!state.hasCompletedOnboarding)
+        #expect(state.completionDate == nil)
     }
 
     @Test func agreeingStoresTheDateAndEndsOnboarding() {
         let state = makeState()
         let date = Date(timeIntervalSince1970: 1_800_000_000)
-        state.agreeToCloudProcessing(on: date)
+        state.finishOnboarding(on: date)
 
-        #expect(state.hasAgreedToCloudProcessing)
+        #expect(state.hasCompletedOnboarding)
         #expect(!state.needsOnboarding)
-        #expect(state.cloudConsentDate == date)
+        #expect(state.completionDate == date)
     }
 
     @Test func theAgreementIsStillThereOnTheNextLaunch() {
         let state = makeState()
-        state.agreeToCloudProcessing()
+        state.finishOnboarding()
 
         let nextLaunch = OnboardingState(defaults: state.defaults)
-        #expect(nextLaunch.hasAgreedToCloudProcessing)
+        #expect(nextLaunch.hasCompletedOnboarding)
     }
 
     @Test func resetBringsOnboardingBack() {
         let state = makeState()
-        state.agreeToCloudProcessing()
+        state.finishOnboarding()
         state.reset()
 
         #expect(state.needsOnboarding)
-        #expect(state.cloudConsentDate == nil)
+        #expect(state.completionDate == nil)
     }
 
-    @Test func theConsentPageIsLastAndNamesBothCloudProviders() {
+    @Test func thePrivacyPageIsLastAndNamesBothLanguages() {
         #expect(OnboardingPage.all.last?.id == OnboardingPage.consent.id)
         let words = OnboardingPage.consent.tiles.compactMap(\.caption).map { String(localized: $0) }.joined(separator: " ")
-        #expect(words.contains("OpenAI"))
-        #expect(words.contains("ElevenLabs"))
+        #expect(words.contains("Russian"))
+        #expect(words.contains("English"))
     }
 }

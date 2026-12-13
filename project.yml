@@ -1,7 +1,7 @@
-name: OpenDictation
+name: GigaDictation
 
 options:
-  bundleIdPrefix: dev.yako
+  bundleIdPrefix: com.vsharavin
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -37,13 +37,21 @@ targets:
     sources:
       - OpenDictation
       - Shared
+      - path: OfflineModels/GigaAMV3
+        type: folder
+        buildPhase: resources
+        optional: true
+      - path: OfflineModels/ParakeetV3
+        type: folder
+        buildPhase: resources
+        optional: true
     info:
       path: OpenDictation/Info.plist
       properties:
-        CFBundleDisplayName: Open Dictation
+        CFBundleDisplayName: GigaDictation
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSMicrophoneUsageDescription: Open Dictation records your voice so it can turn it into text.
+        NSMicrophoneUsageDescription: GigaDictation records your voice so it can turn it into text.
         NSSupportsLiveActivities: true
         UIBackgroundModes:
           - audio
@@ -51,7 +59,7 @@ targets:
           # update (BackgroundPreparation). The name must match BackgroundPreparation.identifier.
           - processing
         BGTaskSchedulerPermittedIdentifiers:
-          - dev.yako.open-dictation.prepare-model
+          - com.vsharavin.gigadictation.prepare-model
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
@@ -65,7 +73,9 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.yako.open-dictation
+        PRODUCT_BUNDLE_IDENTIFIER: com.vsharavin.gigadictation
+        PRODUCT_NAME: GigaDictation
+        PRODUCT_MODULE_NAME: OpenDictation
         # iPhone only. It has to be said on each target: XcodeGen gives every iOS target
         # "1,2" (iPhone and iPad) by itself, and a target's own setting wins over the project's.
         TARGETED_DEVICE_FAMILY: "1"
@@ -86,14 +96,14 @@ targets:
     info:
       path: OpenDictationWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Open Dictation
+        CFBundleDisplayName: GigaDictation
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.yako.open-dictation.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.vsharavin.gigadictation.widgets
         TARGETED_DEVICE_FAMILY: "1"
 
   OpenDictationTests:
@@ -103,16 +113,16 @@ targets:
       - OpenDictationTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.yako.open-dictation.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.vsharavin.gigadictation.tests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         BUNDLE_LOADER: $(TEST_HOST)
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/OpenDictation.app/OpenDictation
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/GigaDictation.app/GigaDictation
     dependencies:
       - target: OpenDictation
 
 schemes:
-  OpenDictation:
+  GigaDictation:
     build:
       targets:
         OpenDictation: all

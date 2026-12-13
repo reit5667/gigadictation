@@ -26,8 +26,14 @@ struct SetupGuideView: View {
                     Text(Tutorial.makeShortcut.title)
                 }
             } footer: {
-                Text("For when the ready-made shortcut will not open.")
+                Text("Keep your usual keyboard. Hold the Action Button to start, hold it again to stop and copy, then paste in the active field.")
             }
+
+            #if DICTATION_KEYBOARD
+            Section("Optional GigaDictation keyboard") {
+                Text("Add GigaDictation under Settings → General → Keyboard → Keyboards. After you stop dictating, switch keyboards using the globe and tap Insert dictation.")
+            }
+            #endif
         }
         .navigationTitle("Ways to start")
         .navigationBarTitleDisplayMode(.inline)

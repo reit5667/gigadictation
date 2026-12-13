@@ -1,6 +1,7 @@
 import ActivityKit
 import AVFoundation
 import Observation
+import os
 import UIKit
 
 /// The one place that knows whether we are listening, working or idle.
@@ -43,8 +44,8 @@ final class DictationController {
             case .notRecording: "Nothing is being recorded."
             case .needsFirstSteps: "Open the app once to finish the first steps."
             case .needsMicrophonePermission: "Open the app once to allow the microphone."
-            case .microphoneDenied: "The microphone is turned off for Open Dictation in Settings."
-            case .liveActivitiesOff: "Turn on Live Activities for Open Dictation in Settings."
+            case .microphoneDenied: "The microphone is turned off for GigaDictation in Settings."
+            case .liveActivitiesOff: "Turn on Live Activities for GigaDictation in Settings."
             case .tooShort: "That was too short."
             case .stillWorking: "This one is taking a while. The text will be in the app when it is ready."
             }
@@ -57,6 +58,8 @@ final class DictationController {
     /// True when a recording could not be sent and is waiting for another try.
     private(set) var hasUnsentRecording = false
     let history = HistoryStore()
+
+    private static let log = Logger(subsystem: "com.vsharavin.gigadictation", category: "dictation")
 
     private let recorder = AudioRecorder()
     private let speechModels = SpeechModelStore.shared
@@ -109,8 +112,16 @@ final class DictationController {
             SetupProgress.markDone()
             return .started
         case .recording:
+            let stop = ContinuousClock.now
+            let model = speechModels.selected
             let work = Task { try await self.finish() }
-            return .finished(text: try await Self.value(of: work, within: .seconds(25)))
+            let text = try await Self.value(of: work, within: .seconds(25))
+            let elapsed = ContinuousClock.now - stop
+            Self.log.notice("Stop to Shortcut result \(elapsed.description, privacy: .public)")
+            #if DEBUG
+            ModelBenchmark.recordStop(model: model, stage: "shortcutResult", elapsed: elapsed)
+            #endif
+            return .finished(text: text)
         case .transcribing:
             throw DictationError.busy
         }
@@ -130,11 +141,8 @@ final class DictationController {
     func start(requireLiveActivity: Bool = false) throws {
         guard phase == .idle else { throw DictationError.busy }
         do {
-            // Nothing is recorded before the user has agreed to where recordings go.
-            guard OnboardingState.hasAgreedToCloudProcessing else { throw DictationError.needsFirstSteps }
-            guard speechModels.canListen else {
-                throw speechModels.selected == .elevenLabs ? ElevenLabsError.missingKey : OpenAIError.missingKey
-            }
+            guard OnboardingState.hasCompletedOnboarding else { throw DictationError.needsFirstSteps }
+            guard speechModels.canListen else { throw speechModels.unavailableError }
             switch AVAudioApplication.shared.recordPermission {
             case .granted: break
             case .undetermined: throw DictationError.needsMicrophonePermission
@@ -169,6 +177,7 @@ final class DictationController {
 
     /// Stops listening, turns the recording into text and puts it on the clipboard.
     func finish() async throws -> String {
+        let stoppedAt = ContinuousClock.now
         // Asked for before the microphone lets go: once it has, nothing else keeps the app awake
         // in the background, as after the time limit or a phone call.
         let background = BackgroundTime("finish")
@@ -188,7 +197,7 @@ final class DictationController {
         // Out of the temporary folder first, so the recording outlives an app that iOS ends meanwhile.
         let fileURL = unsent.takeIn(recording.url)
         await updateActivity(.transcribing, startedAt: startedAt)
-        return try await transcribe(fileURL, startedAt: startedAt)
+        return try await transcribe(fileURL, startedAt: startedAt, stoppedAt: stoppedAt)
     }
 
     /// Tries the recording that failed last time again, with the model that is picked now.
@@ -216,79 +225,63 @@ final class DictationController {
 
     // MARK: - Transcribing
 
-    private func transcribe(_ fileURL: URL, startedAt: Date) async throws -> String {
-        // Keeps the app awake for the upload, or the on-device model, after the microphone has let go.
+    private func transcribe(
+        _ fileURL: URL, startedAt: Date, stoppedAt: ContinuousClock.Instant? = nil
+    ) async throws -> String {
+        // Keeps the app awake for the local model after the microphone has let go.
         let background = BackgroundTime("transcribe")
         defer { background.end() }
 
         do {
-            let apiKey = AppSettings.apiKey
-            let spoken: String
-            // What did the listening, for the recording archive.
-            let model: String
-            // Times the steps, for the user's own stats.
-            var stopwatch = DictationStopwatch(provider: speechModels.selected)
-            if let engine = speechModels.engine {
-                model = speechModels.selected.rawValue
-                spoken = try await engine.transcribe(fileURL: fileURL, languageCode: AppSettings.languageCode)
-            } else if speechModels.selected == .elevenLabs {
-                guard let key = AppSettings.elevenLabsKey else { throw ElevenLabsError.missingKey }
-                model = ElevenLabsTranscriber.model
-                let reply = try await ElevenLabsTranscriber().transcribe(
-                    fileURL: fileURL, apiKey: key, languageCode: AppSettings.languageCode)
-                spoken = reply.text
-                stopwatch.speechDollars = reply.dollars
-            } else {
-                guard let apiKey else { throw OpenAIError.missingKey }
-                model = AppSettings.model
-                let options = OpenAITranscriber.Options(
-                    model: model,
-                    languageCode: AppSettings.languageCode,
-                    vocabulary: AppSettings.vocabulary)
-                let reply = try await OpenAITranscriber().transcribe(fileURL: fileURL, apiKey: apiKey, options: options)
-                spoken = reply.text
-                stopwatch.speechDollars = reply.billedSeconds.map { Pricing.speechCost(of: .openAI, seconds: $0) }
-            }
+            let model = speechModels.selected
+            guard let engine = speechModels.engine else { throw speechModels.unavailableError }
+            var stopwatch = DictationStopwatch(provider: model)
+            let spoken = try await engine.transcribe(fileURL: fileURL, languageCode: model.languageCode)
             stopwatch.speechEnded()
-            var text = spoken
+            let text = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { throw LocalSpeechError.noSpeech }
+            stopwatch.textEnded()
 
-            // The style step is always OpenAI's, so it needs OpenAI's key whoever did the listening.
-            // A failed style step must not cost the user their dictation: fall back to the plain text.
-            var note: String?
-            let style = AppSettings.style.instructions(custom: AppSettings.customInstructions)
-            if let apiKey, style != nil || AppSettings.followsSpokenInstructions {
-                do {
-                    let reply = try await OpenAIRewriter().rewrite(
-                        text, style: style, apiKey: apiKey, model: AppSettings.rewriteModel)
-                    text = reply.text
-                    stopwatch.usage = reply.usage
-                } catch {
-                    note = "Copied as spoken. The style step did not work: \(error.localizedDescription)"
-                }
-                stopwatch.textEnded()
-            } else if style != nil {
-                note = "Copied as spoken. Styles need an OpenAI key."
+            #if DICTATION_KEYBOARD
+            do {
+                try LatestDictation.shared?.publish(text)
+            } catch {
+                Self.log.error("Could not share the latest dictation with the keyboard: \(error.localizedDescription, privacy: .public)")
             }
-
+            #endif
             copyToClipboard(text)
+            var noteFailure: String?
+            if NoteInbox.isOn {
+                do { try NoteInbox.append(text) } catch {
+                    Self.log.error("Could not add the dictation to the notes file: \(error.localizedDescription, privacy: .public)")
+                    noteFailure = "Not added to your notes file. \(error.localizedDescription)"
+                }
+            }
+            if let stoppedAt {
+                let elapsed = ContinuousClock.now - stoppedAt
+                Self.log.notice("Stop to clipboard write \(model.rawValue, privacy: .public) \(elapsed.description, privacy: .public)")
+                #if DEBUG
+                ModelBenchmark.recordStop(model: model, stage: "clipboardWrite", elapsed: elapsed)
+                #endif
+            }
             history.add(text)
             // Before the recording is moved or deleted: its length is read from the file.
             DictationLog.shared.record(stopwatch.record(text: text, recording: fileURL))
             if AppSettings.keepsRecordings {
                 RecordingArchive.shared.keep(fileURL, note: .init(
-                    spoken: spoken, final: text, style: AppSettings.style.rawValue, model: model))
+                    spoken: spoken, final: text, style: "asSpoken", model: model.rawValue))
             } else {
                 try? FileManager.default.removeItem(at: fileURL)
             }
             if fileURL == unsent.url { hasUnsentRecording = false }
 
             phase = .idle
-            lastMessage = .copied(note: note)
+            lastMessage = .copied(note: noteFailure)
             await closeActivity(.copied, startedAt: startedAt, detail: text)
             return text
         } catch {
             switch error {
-            case OpenAIError.noSpeech, ElevenLabsError.noSpeech, LocalSpeechError.noSpeech:
+            case LocalSpeechError.noSpeech:
                 try? FileManager.default.removeItem(at: fileURL)
                 if fileURL == unsent.url { hasUnsentRecording = false }
             default:
@@ -342,7 +335,7 @@ final class DictationController {
         }
     }
 
-    /// The time limit ran out, or a phone call took the microphone: send what we have.
+    /// The time limit ran out, or a phone call took the microphone: transcribe what we have.
     private func finishEarly() {
         guard case .recording = phase else { return }
         // A fresh task, because `finish()` cancels the limit task that may be calling this.

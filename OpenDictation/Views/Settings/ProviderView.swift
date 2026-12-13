@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// One provider's own screen: what it is, whether it is set up, its key or its download,
-/// and the button that puts it to use.
+/// Model status, download, and language selection.
 struct ProviderView: View {
     let model: SpeechModel
     let store: SpeechModelStore
-
-    @FocusState private var keyFieldFocused: Bool
 
     var body: some View {
         List {
@@ -28,35 +25,19 @@ struct ProviderView: View {
             Section {
                 statusRow
             } footer: {
-                if store.fellBackFrom == model {
-                    Text("\(model.name) is no longer set up, so dictation went back to OpenAI.")
-                } else if status == .preparing {
+                if status == .preparing {
                     Text(SpeechModel.preparingNote)
                 }
             }
 
-            if model.isOnDevice {
-                ProviderDownloadSection(model: model, store: store)
-            } else {
-                // The field first, so a user who already has a key need not scroll past the steps.
-                ProviderKeySection(model: model, store: store, fieldFocused: $keyFieldFocused)
-                ProviderKeySteps(model: model)
-            }
-            if model == .openAI {
-                OpenAIModelSection()
-            }
+            ProviderDownloadSection(model: model, store: store)
         }
         .navigationTitle(model.name)
         .navigationBarTitleDisplayMode(.inline)
-        .scrollDismissesKeyboard(.interactively)
-        // Pinned under the list, so the one action that matters is in reach however long the screen is.
-        // It steps aside for the keyboard, which would push it over the Save button.
         .safeAreaBar(edge: .bottom) {
-            if !keyFieldFocused {
-                useButton
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
-            }
+            useButton
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
         }
     }
 

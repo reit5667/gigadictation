@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the first-launch screens leave behind: the moment the user agreed to where recordings go.
+/// What the first-launch screens leave behind: when the user finished the first-launch screens.
 /// It has its own key in UserDefaults, apart from `AppSettings`.
 ///
 /// `UserDefaults` can be used from any thread but is not marked `Sendable`, hence `@unchecked`.
@@ -15,26 +15,29 @@ struct OnboardingState: @unchecked Sendable {
         return state
     }()
 
-    /// Other code asks this before a recording goes to a cloud provider.
-    static var hasAgreedToCloudProcessing: Bool { standard.hasAgreedToCloudProcessing }
+    /// The dictation entry points check that the first-launch screens are complete.
+    static var hasCompletedOnboarding: Bool { standard.hasCompletedOnboarding }
 
-    private static let consentDateKey = "onboarding.cloudConsentDate"
+    private static let completionKey = "onboarding.completionDate"
+    private static let legacyKey = "onboarding.cloudConsentDate"
 
     let defaults: UserDefaults
 
-    /// When the user tapped "I agree" on the "Where your voice goes" page.
-    var cloudConsentDate: Date? { defaults.object(forKey: Self.consentDateKey) as? Date }
+    var completionDate: Date? {
+        (defaults.object(forKey: Self.completionKey) ?? defaults.object(forKey: Self.legacyKey)) as? Date
+    }
 
-    var hasAgreedToCloudProcessing: Bool { cloudConsentDate != nil }
+    var hasCompletedOnboarding: Bool { completionDate != nil }
 
     /// The screens show until the user has agreed: that tap is also what ends them.
-    var needsOnboarding: Bool { !hasAgreedToCloudProcessing }
+    var needsOnboarding: Bool { !hasCompletedOnboarding }
 
-    func agreeToCloudProcessing(on date: Date = Date()) {
-        defaults.set(date, forKey: Self.consentDateKey)
+    func finishOnboarding(on date: Date = Date()) {
+        defaults.set(date, forKey: Self.completionKey)
     }
 
     func reset() {
-        defaults.removeObject(forKey: Self.consentDateKey)
+        defaults.removeObject(forKey: Self.completionKey)
+        defaults.removeObject(forKey: Self.legacyKey)
     }
 }

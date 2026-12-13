@@ -42,7 +42,7 @@ enum Pricing {
         switch provider {
         case .openAI: seconds / 60 * openAISpeechPerMinute
         case .elevenLabs: seconds / 3600 * elevenLabsSpeechPerHour
-        case .parakeetV3, .whisperLargeTurbo: 0
+        case .gigaAMV3, .parakeetV3, .whisperLargeTurbo: 0
         }
     }
 
@@ -55,7 +55,7 @@ enum Pricing {
             switch provider {
             case .openAI: cost.openAI += speech
             case .elevenLabs: cost.elevenLabs += speech
-            case .parakeetV3, .whisperLargeTurbo: break
+            case .gigaAMV3, .parakeetV3, .whisperLargeTurbo: break
             }
             // The text step is OpenAI's whichever provider did the listening.
             cost.openAI += Double(sum.inputTokens) / 1_000_000 * openAITextPerMillionInputTokens

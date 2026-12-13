@@ -1,5 +1,6 @@
 #if DEBUG
 import AVFoundation
+import Darwin
 import Foundation
 import UIKit
 
@@ -13,11 +14,13 @@ enum ModelBenchmark {
     struct Run: Codable {
         let model: String
         let clip: String
+        let repetition: Int
         let audioSeconds: Double
         /// Loading the model, transcribing and letting the model go: what a dictation waits for.
         let seconds: Double
         let text: String
         let error: String?
+        let peakResidentBytes: Int?
     }
 
     struct Report: Codable {
@@ -28,6 +31,26 @@ enum ModelBenchmark {
         var preparingSeconds: Double?
         var finished = false
         var runs: [Run] = []
+    }
+
+    private struct StopTiming: Codable {
+        let date: Date
+        let model: String
+        let stage: String
+        let seconds: Double
+    }
+
+    /// For a USB test session, write timings alongside the fixtures without recording their text.
+    static func recordStop(model: SpeechModel, stage: String, elapsed: Duration) {
+        let folder = URL.documentsDirectory.appendingPathComponent("bench")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let url = folder.appendingPathComponent("stop-timings.json")
+        var timings: [StopTiming] = []
+        if let data = try? Data(contentsOf: url) {
+            timings = (try? JSONDecoder().decode([StopTiming].self, from: data)) ?? []
+        }
+        timings.append(StopTiming(date: .now, model: model.rawValue, stage: stage, seconds: elapsed / .seconds(1)))
+        try? JSONEncoder().encode(Array(timings.suffix(100))).write(to: url, options: .atomic)
     }
 
     static var isRequested: Bool {
@@ -64,22 +87,29 @@ enum ModelBenchmark {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
 
-        for model in SpeechModel.allCases where model.isOnDevice {
+        let requestedModel = UserDefaults.standard.string(forKey: "benchmarkModel")
+        let repeats = min(30, max(1, UserDefaults.standard.integer(forKey: "benchmarkRepeats")))
+        for model in SpeechModel.dictationModels where requestedModel == nil || requestedModel == model.rawValue {
             guard let engine = model.makeEngine(), engine.isDownloaded else { continue }
             for clip in clips {
                 let audio = (try? await AVURLAsset(url: clip).load(.duration).seconds) ?? 0
-                let start = ContinuousClock.now
-                var text = ""
-                var failure: String?
-                do {
-                    text = try await engine.transcribe(fileURL: clip, languageCode: "")
-                } catch {
-                    failure = error.localizedDescription
+                for repetition in 1...repeats {
+                    let start = ContinuousClock.now
+                    var text = ""
+                    var failure: String?
+                    do {
+                        text = try await engine.transcribe(fileURL: clip, languageCode: model.languageCode)
+                    } catch {
+                        failure = error.localizedDescription
+                    }
+                    let elapsed = seconds(since: start)
+                    var usage = rusage()
+                    let peak = getrusage(RUSAGE_SELF, &usage) == 0 ? usage.ru_maxrss : nil
+                    report.runs.append(Run(
+                        model: model.rawValue, clip: clip.lastPathComponent, repetition: repetition,
+                        audioSeconds: audio, seconds: elapsed, text: text, error: failure, peakResidentBytes: peak))
+                    save(report, to: folder)
                 }
-                report.runs.append(Run(
-                    model: model.rawValue, clip: clip.lastPathComponent,
-                    audioSeconds: audio, seconds: seconds(since: start), text: text, error: failure))
-                save(report, to: folder)
             }
         }
         report.finished = true

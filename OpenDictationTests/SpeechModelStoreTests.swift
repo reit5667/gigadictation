@@ -4,23 +4,23 @@ import Testing
 
 @MainActor
 struct SpeechModelStoreTests {
-    /// The saved keys and the remembered choice, standing in for the Keychain and UserDefaults.
+    /// The remembered choice, standing in for UserDefaults.
     private final class World {
-        var keys: Set<SpeechModel> = [.openAI]
         var remembered: SpeechModel?
     }
 
     private let world = World()
+    private let gigaAM = FakeSpeechEngine()
     private let parakeet = FakeSpeechEngine()
     private let whisper = FakeSpeechEngine()
 
-    private func makeStore(selected: SpeechModel = .openAI) -> SpeechModelStore {
+    private func makeStore(selected: SpeechModel = .gigaAMV3) -> SpeechModelStore {
         SpeechModelStore(
-            engines: [.parakeetV3: parakeet, .whisperLargeTurbo: whisper],
+            engines: [.gigaAMV3: gigaAM, .parakeetV3: parakeet, .whisperLargeTurbo: whisper],
             selected: selected,
-            hasKey: { [world] in world.keys.contains($0) },
             save: { [world] in world.remembered = $0 },
-            prepared: .scratch())
+            prepared: .scratch(),
+            isInFront: { true })
     }
 
     /// Progress hops threads before it shows, so a test has to give it a moment.
@@ -32,32 +32,31 @@ struct SpeechModelStoreTests {
 
     // MARK: - What is set up
 
-    @Test func statusComesFromKeysAndFiles() {
+    @Test func statusComesFromLocalFiles() {
         let store = SpeechModelStore(
-            engines: [.parakeetV3: FakeSpeechEngine(downloaded: true), .whisperLargeTurbo: whisper],
+            engines: [.parakeetV3: FakeSpeechEngine(downloaded: true)],
             selected: .openAI,
-            hasKey: { $0 == .openAI },
             save: { _ in },
             prepared: .scratch())
 
-        #expect(store.status(of: .openAI) == .ready)
-        #expect(store.status(of: .elevenLabs) == .notSetUp)
+        #expect(store.status(of: .openAI) == .notSetUp)
         #expect(store.status(of: .parakeetV3) == .ready)
-        #expect(store.status(of: .whisperLargeTurbo) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
+        #expect(store.selected == .gigaAMV3)
+        #expect(store.engine == nil)
     }
 
-    @Test func savingAKeyConnectsButNeverSwitches() {
-        let store = makeStore()
-        world.keys.insert(.elevenLabs)
-        store.keysChanged()
-
-        #expect(store.status(of: .elevenLabs) == .ready)
-        #expect(store.selected == .openAI)
+    @Test func legacyProviderMigratesUsingTheLanguageAndNeverCreatesACloudEngine() {
+        #expect(SpeechModel.selection(saved: "openAI", languageCode: "ru") == .gigaAMV3)
+        #expect(SpeechModel.selection(saved: "elevenLabs", languageCode: "en") == .parakeetV3)
+        #expect(SpeechModel.selection(saved: "whisperLargeTurbo", languageCode: "en") == .whisperLargeTurbo)
+        #expect(SpeechModel.dictationModels.map(\.isOnDevice) == [true, true, true])
     }
 
     // MARK: - Downloads
 
     @Test func downloadShowsProgressThenIsReady() async {
+        try? await gigaAM.download { _ in }
         let store = makeStore()
         parakeet.plan(steps: [0.25, 0.5], waitsForRelease: true)
 
@@ -69,12 +68,11 @@ struct SpeechModelStoreTests {
         await task?.value
         #expect(store.status(of: .parakeetV3) == .ready)
         // Finishing a download never switches by itself.
-        #expect(store.selected == .openAI)
-        #expect(store.engine == nil)
+        #expect(store.selected == .gigaAMV3)
+        #expect(store.engine as? FakeSpeechEngine === gigaAM)
     }
 
     @Test func aFirstDownloadIsPutInUseWhenNothingElseCanListen() async {
-        world.keys = []
         let store = makeStore()
         #expect(!store.canListen)
 
@@ -129,7 +127,7 @@ struct SpeechModelStoreTests {
         let store = makeStore()
         store.select(.parakeetV3)
         store.select(.elevenLabs)
-        #expect(store.selected == .openAI)
+        #expect(store.selected == .gigaAMV3)
 
         parakeet.plan(steps: [1])
         await store.download(.parakeetV3)?.value
@@ -140,68 +138,40 @@ struct SpeechModelStoreTests {
         #expect(store.engine as? FakeSpeechEngine === parakeet)
     }
 
-    @Test func cloudModelsHaveNoEngine() {
-        world.keys = [.openAI, .elevenLabs]
-        let store = makeStore(selected: .elevenLabs)
-
-        #expect(store.selected == .elevenLabs)
-        #expect(store.canListen)
-        #expect(store.engine == nil)
-    }
-
-    @Test func deletingTheModelInUseFallsBackToOpenAI() {
-        let downloaded = FakeSpeechEngine(downloaded: true)
-        let store = SpeechModelStore(
-            engines: [.parakeetV3: downloaded],
-            selected: .parakeetV3,
-            hasKey: { _ in false },
-            save: { [world] in world.remembered = $0 },
-            prepared: .scratch())
-        #expect(store.selected == .parakeetV3)
-
+    @Test func deletingTheModelInUseKeepsTheSelectedLanguage() async throws {
+        try await parakeet.download { _ in }
+        let store = makeStore(selected: .parakeetV3)
         store.delete(.parakeetV3)
 
         #expect(store.status(of: .parakeetV3) == .notSetUp)
-        #expect(store.selected == .openAI)
-        #expect(store.fellBackFrom == .parakeetV3)
-        #expect(world.remembered == .openAI)
+        #expect(store.selected == .parakeetV3)
+        #expect(world.remembered == nil)
         #expect(store.engine == nil)
-        // OpenAI has no key here, so the main screen has to ask for it.
         #expect(!store.canListen)
     }
 
-    @Test func removingTheKeyInUseFallsBackToOpenAI() {
-        world.keys = [.openAI, .elevenLabs]
-        let store = makeStore(selected: .elevenLabs)
-
-        world.keys.remove(.elevenLabs)
-        store.keysChanged()
-
-        #expect(store.selected == .openAI)
-        #expect(store.fellBackFrom == .elevenLabs)
-        #expect(store.canListen)
-
-        // Picking something by hand clears the note about what happened.
-        store.select(.openAI)
-        #expect(store.fellBackFrom == nil)
-    }
-
-    @Test func openAIStaysInUseWithoutItsKey() {
+    @Test func aPreparationFailureCanBeRetriedFromLocalFiles() async throws {
+        try await gigaAM.download { _ in }
+        gigaAM.planPreparing(failure: .failed("No space."))
         let store = makeStore()
-        world.keys.remove(.openAI)
-        store.keysChanged()
+        await store.prepareIfNeeded(.dictationStarted)?.value
+        #expect(store.status(of: .gigaAMV3) == .failed("Could not prepare GigaAM v3. No space."))
+        #expect(store.engine == nil)
+        #expect(store.selected == .gigaAMV3)
 
-        #expect(store.selected == .openAI)
-        #expect(store.fellBackFrom == nil)
-        #expect(!store.canListen)
+        gigaAM.plan(steps: [], failure: .failed("Offline"))
+        gigaAM.planPreparing()
+        await store.download(.gigaAMV3)?.value
+        #expect(store.status(of: .gigaAMV3) == .ready)
+        #expect(store.engine as? FakeSpeechEngine === gigaAM)
+        #expect(gigaAM.preparations == 2)
     }
 
-    @Test func aChoiceRestoredWithoutItsFilesFallsBack() {
+    @Test func aRestoredModelWithoutFilesStaysSelected() {
         let store = makeStore(selected: .whisperLargeTurbo)
-
-        #expect(store.selected == .openAI)
-        #expect(store.fellBackFrom == .whisperLargeTurbo)
-        #expect(world.remembered == .openAI)
+        #expect(store.selected == .whisperLargeTurbo)
+        #expect(store.unavailableError == .notDownloaded)
+        #expect(world.remembered == nil)
     }
 }
 
@@ -218,19 +188,15 @@ struct SpeechModelDisplayTests {
     }
 
     @Test func cloudAndOnDeviceAreToldApart() {
-        #expect(SpeechModel.allCases.map(\.isOnDevice) == [false, false, true, true])
+        #expect(SpeechModel.allCases.map(\.isOnDevice) == [false, false, true, true, true])
         #expect(SpeechModel.elevenLabs.kind == "Cloud")
-        #expect(SpeechModel.parakeetV3.kind == "On this iPhone · 494 MB")
+        #expect(SpeechModel.parakeetV3.kind == "English · 494 MB")
         #expect(SpeechModel.openAI.makeEngine() == nil)
         #expect(SpeechModel.elevenLabs.makeEngine() == nil)
         // Wrapped, so that it waits its turn with the other model.
+        #expect(SpeechModel.gigaAMV3.makeEngine() is OneAtATime<GigaAMV3Engine>)
         #expect(SpeechModel.parakeetV3.makeEngine() is OneAtATime<ParakeetEngine>)
         #expect(SpeechModel.whisperLargeTurbo.makeEngine() is OneAtATime<WhisperEngine>)
     }
 
-    @Test func wordsToGetRightAreCounted() {
-        #expect(VocabularyView.summary(of: " \n\n") == "None")
-        #expect(VocabularyView.summary(of: "Kyiv") == "1 word")
-        #expect(VocabularyView.summary(of: "Kyiv\n\n Yako \n") == "2 words")
-    }
 }

@@ -1,30 +1,16 @@
 import SwiftUI
 
-/// The button that gets the shortcut: it opens the ready-made one, and the Shortcuts app offers
-/// to add it. Without a link, or when iOS cannot open it, the steps for making it by hand show
-/// instead. The caller decides what the button looks like.
+/// Opens the steps for creating the local Shortcut.
 struct GetShortcutButton<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
-    @Environment(\.openURL) private var openURL
     @State private var showsHowToMakeIt = false
 
     var body: some View {
-        Button(action: get, label: label)
-            .accessibilityHint("Opens the Shortcuts app")
+        Button { showsHowToMakeIt = true } label: { label() }
             .navigationDestination(isPresented: $showsHowToMakeIt) {
                 TutorialView(tutorial: .makeShortcut)
             }
-    }
-
-    private func get() {
-        guard let link = AppLinks.dictateShortcut else {
-            showsHowToMakeIt = true
-            return
-        }
-        openURL(link) { opened in
-            if !opened { showsHowToMakeIt = true }
-        }
     }
 }
 
@@ -64,7 +50,7 @@ struct SmallPillButtonStyle: ButtonStyle {
 
 #Preview {
     NavigationStack {
-        GetShortcutButton { Text("Get the shortcut") }
+        GetShortcutButton { Text("Make the shortcut") }
             .buttonStyle(PillButtonStyle())
     }
 }

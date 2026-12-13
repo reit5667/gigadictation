@@ -13,7 +13,7 @@ struct ProviderLogo: View {
         let side = side * min(scale, 1.4)
         let mark = model.logo
         let shape = RoundedRectangle(cornerRadius: side * 0.265, style: .continuous)
-        Image(mark.asset)
+        (model == .gigaAMV3 ? Image(systemName: mark.asset) : Image(mark.asset))
             .resizable()
             .scaledToFit()
             .frame(width: side * mark.size, height: side * mark.size)
@@ -54,6 +54,10 @@ struct ProviderMark {
     static let elevenLabs = ProviderMark(
         asset: "ElevenLabsLogo", label: "ElevenLabs logo",
         color: ink, tile: .white, border: edge, size: 16.0 / 34)
+
+    static let gigaAM = ProviderMark(
+        asset: "waveform", label: "GigaAM", color: .accentColor,
+        tile: Color.accentColor.opacity(0.12), border: .clear, size: 18.0 / 34)
 
     static let nvidia = ProviderMark(
         asset: "NvidiaLogo", label: "NVIDIA logo",

@@ -6,10 +6,9 @@ import Testing
 /// the slow first load does not land on one.
 @MainActor
 struct ModelPreparationTests {
-    /// Whether the app is on the screen, which keys are saved, and how much room the phone has.
+    /// Whether the app is on the screen and how much room the phone has.
     private final class World {
         var isInFront = true
-        var keys: Set<SpeechModel> = []
         var freeBytes: Int64 = 20_000_000_000
     }
 
@@ -23,7 +22,6 @@ struct ModelPreparationTests {
         SpeechModelStore(
             engines: [.parakeetV3: parakeet, .whisperLargeTurbo: whisper],
             selected: selected,
-            hasKey: { [world] in world.keys.contains($0) },
             save: { _ in },
             prepared: notes ?? self.notes,
             isInFront: { [world] in world.isInFront },
@@ -79,8 +77,7 @@ struct ModelPreparationTests {
         #expect(notes.needsPreparing(.whisperLargeTurbo))
     }
 
-    @Test func aCloudModelInUseNeedsNothing() {
-        world.keys = [.openAI]
+    @Test func aMissingModelCannotBePrepared() {
         let store = makeStore(selected: .openAI)
 
         #expect(store.prepareIfNeeded() == nil)
@@ -202,7 +199,7 @@ struct ModelPreparationTests {
         world.isInFront = false
         try? parakeet.delete()
         parakeet.plan(steps: [0.5], waitsForRelease: true)
-        // Nothing to listen with yet: OpenAI without a key.
+        // The restored selection has no local files yet.
         let store = makeStore(selected: .openAI)
         let download = store.download(.parakeetV3)
 
@@ -248,7 +245,7 @@ struct ModelPreparationTests {
         let engine = OneAtATime(parakeet, turns: ModelTurns())
         let store = SpeechModelStore(
             engines: [.parakeetV3: engine], selected: .parakeetV3,
-            hasKey: { _ in false }, save: { _ in }, prepared: notes,
+            save: { _ in }, prepared: notes,
             isInFront: { [world] in world.isInFront }, freeBytes: { [world] in world.freeBytes })
         let hold = Latch()
         parakeet.planPreparing(hold: hold)
@@ -272,7 +269,6 @@ struct ModelPreparationTests {
     // MARK: - While it runs
 
     @Test func aModelThatIsBeingPreparedCanStillBeUsed() async {
-        world.keys = [.openAI]
         let store = makeStore()
         let hold = Latch()
         parakeet.planPreparing(hold: hold)
@@ -283,7 +279,7 @@ struct ModelPreparationTests {
         #expect(SpeechModelStore.Status.preparing.isUsable)
 
         // It can be picked again after a change of mind, but not downloaded or deleted meanwhile.
-        store.select(.openAI)
+        store.select(.whisperLargeTurbo)
         #expect(!store.isPreparing)
         store.select(.parakeetV3)
         #expect(store.selected == .parakeetV3)
@@ -310,7 +306,7 @@ struct ModelPreparationTests {
         let engine = OneAtATime(parakeet, turns: ModelTurns())
         let store = SpeechModelStore(
             engines: [.parakeetV3: engine], selected: .parakeetV3,
-            hasKey: { _ in false }, save: { _ in }, prepared: notes, isInFront: { true })
+            save: { _ in }, prepared: notes, isInFront: { true })
         let hold = Latch()
         parakeet.planPreparing(hold: hold)
 
@@ -330,28 +326,22 @@ struct ModelPreparationTests {
 
     // MARK: - When it goes wrong
 
-    @Test func aFailedPreparationIsTriedAgainAndDoesNotStopDictation() async throws {
+    @Test func aFailedPreparationCanRecoverInAChargingWindow() async {
         let store = makeStore()
         parakeet.planPreparing(failure: .failed("No room."))
-
         await store.prepareIfNeeded()?.value
-        // Nothing is written down, so it still counts as not prepared.
         #expect(notes.needsPreparing(.parakeetV3))
-        #expect(store.status(of: .parakeetV3) == .ready)
-        #expect(store.selected == .parakeetV3)
-        #expect(store.canListen)
-        let engine = try #require(store.engine)
-        #expect(try await engine.transcribe(fileURL: URL(fileURLWithPath: "/dev/null"), languageCode: "") == "fake")
+        #expect(store.needsChargingWindow)
+        #expect(!store.canListen)
 
-        // The next time the app comes to the front it is tried again.
         parakeet.planPreparing()
-        await store.prepareIfNeeded()?.value
+        await store.prepareIfNeeded(.chargingWindow)?.value
         #expect(parakeet.preparations == 2)
         #expect(!notes.needsPreparing(.parakeetV3))
+        #expect(store.canListen)
     }
 
     @Test func deletingAModelForgetsThatItWasPrepared() async {
-        world.keys = [.openAI]
         let store = makeStore()
         await store.prepareIfNeeded()?.value
         #expect(!notes.needsPreparing(.parakeetV3))

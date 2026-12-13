@@ -22,7 +22,6 @@ enum SamplePreparation {
         return SpeechModelStore(
             engines: [.parakeetV3: engine],
             selected: .parakeetV3,
-            hasKey: { _ in false },
             save: { _ in },
             prepared: PreparedModels(defaults: UserDefaults(suiteName: suite) ?? .standard, stamp: "sample"))
     }

@@ -8,3 +8,10 @@ xcuserdata/
 .env
 OpenDictation.xcodeproj/
 Config/Local.xcconfig
+GigaDictation.xcodeproj/
+OfflineModels/
+GigaDictationWithKeyboard.xcodeproj/
+
+# Personal working notes, kept only on this Mac
+PROJECT_CONTEXT.md
+TODO.md

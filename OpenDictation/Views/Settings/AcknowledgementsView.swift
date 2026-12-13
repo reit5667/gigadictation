@@ -9,6 +9,9 @@ struct AcknowledgementsView: View {
                 LegalText(text: LegalDocument.acknowledgements.text())
                     .accessibilityIdentifier("acknowledgementsText")
             }
+            Section("GigaAM MIT License") {
+                LegalText(text: LegalDocument.gigaAMLicense.text())
+            }
             Section("Apache License 2.0") {
                 LegalText(text: LegalDocument.unwrapped(LegalDocument.apacheLicense.text()))
                     .accessibilityIdentifier("apacheLicenseText")
@@ -37,6 +40,7 @@ enum LegalDocument: String, CaseIterable {
     case acknowledgements = "Acknowledgements"
     /// https://www.apache.org/licenses/LICENSE-2.0.txt, unchanged.
     case apacheLicense = "Apache-2.0"
+    case gigaAMLicense = "GigaAM-MIT"
 
     /// The file's text, or nothing if the file is not in the bundle.
     func text(in bundle: Bundle = .main) -> String {

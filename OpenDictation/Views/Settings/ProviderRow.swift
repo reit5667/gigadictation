@@ -29,8 +29,6 @@ struct ProviderRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     ProviderStatusBadge(model: model, status: store.status(of: model))
                 }
-                // Under both, so the status at the end does not squeeze it onto two lines.
-                ProviderHintsLine(hints: model.hints)
             }
         }
         .accessibilityElement(children: .combine)

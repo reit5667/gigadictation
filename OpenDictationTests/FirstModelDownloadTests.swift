@@ -4,19 +4,18 @@ import Testing
 
 @MainActor
 struct FirstModelDownloadTests {
-    private let parakeet = FakeSpeechEngine()
+    private let gigaAM = FakeSpeechEngine()
     private let defaults: UserDefaults
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: "FirstModelDownloadTests.\(UUID().uuidString)"))
     }
 
-    /// A new phone: no key saved, no model downloaded.
-    private func makeStore(openAIKey: Bool = false) -> SpeechModelStore {
+    /// Models are installed independently.
+    private func makeStore(modelInstalled: Bool = false) -> SpeechModelStore {
         SpeechModelStore(
-            engines: [.parakeetV3: parakeet, .whisperLargeTurbo: FakeSpeechEngine()],
-            selected: .openAI,
-            hasKey: { openAIKey && $0 == .openAI },
+            engines: [.gigaAMV3: modelInstalled ? FakeSpeechEngine(downloaded: true) : gigaAM],
+            selected: .gigaAMV3,
             save: { _ in },
             prepared: .scratch())
     }
@@ -31,7 +30,7 @@ struct FirstModelDownloadTests {
     }
 
     private func waitUntilReady(_ store: SpeechModelStore) async {
-        for _ in 0..<400 where store.status(of: FirstModelDownload.model) != .ready {
+        for _ in 0..<400 where store.status(of: .gigaAMV3) != .ready {
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -40,54 +39,55 @@ struct FirstModelDownloadTests {
         let store = makeStore()
         await start(store)
         await waitUntilReady(store)
-        #expect(store.status(of: .parakeetV3) == .ready)
-        #expect(store.selected == .parakeetV3)
+        #expect(store.status(of: .gigaAMV3) == .ready)
+        #expect(store.selected == .gigaAMV3)
         #expect(store.canListen)
     }
 
     @Test func nothingStartsBeforeTheWelcomePagesAreAgreedTo() async {
         let store = makeStore()
         await start(store, agreed: false)
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
     }
 
     @Test func nothingStartsOnMobileData() async {
         let store = makeStore()
         await start(store, onWiFi: false)
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
         // Later, on Wi-Fi, it does.
         await start(store)
         await waitUntilReady(store)
-        #expect(store.status(of: .parakeetV3) == .ready)
+        #expect(store.status(of: .gigaAMV3) == .ready)
     }
 
     @Test func nothingStartsWithoutRoomOnThePhone() async {
         let store = makeStore()
         await start(store, freeBytes: FirstModelDownload.neededBytes - 1)
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
     }
 
-    @Test func aPhoneWithAKeyIsLeftAlone() async {
-        let store = makeStore(openAIKey: true)
+    @Test func aPhoneWithTheModelIsLeftAlone() async {
+        let store = makeStore(modelInstalled: true)
         await start(store)
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .ready)
+        #expect(!defaults.bool(forKey: FirstModelDownload.startedKey))
     }
 
     @Test func aCancelledDownloadDoesNotStartAgainByItself() async {
         let store = makeStore()
-        parakeet.plan(steps: [0.25], waitsForRelease: true)
+        gigaAM.plan(steps: [0.25], waitsForRelease: true)
         await start(store)
-        #expect(store.status(of: .parakeetV3) != .notSetUp)
+        #expect(store.status(of: .gigaAMV3) != .notSetUp)
 
-        store.cancelDownload(.parakeetV3)
-        parakeet.release()
-        for _ in 0..<400 where store.status(of: .parakeetV3) != .notSetUp {
+        store.cancelDownload(.gigaAMV3)
+        gigaAM.release()
+        for _ in 0..<400 where store.status(of: .gigaAMV3) != .notSetUp {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
 
         await start(store)
-        #expect(store.status(of: .parakeetV3) == .notSetUp)
+        #expect(store.status(of: .gigaAMV3) == .notSetUp)
     }
 
     // MARK: - Carrying on after iOS stopped it
@@ -96,9 +96,9 @@ struct FirstModelDownloadTests {
 
     /// iOS stops a download soon after the app leaves the screen. It keeps its files.
     private func stopHalfway(_ store: SpeechModelStore) async {
-        parakeet.plan(steps: [0.3], failure: .failed("The network connection was lost."))
-        await store.download(.parakeetV3)?.value
-        parakeet.plan(steps: [1])
+        gigaAM.plan(steps: [0.3], failure: .failed("The network connection was lost."))
+        await store.download(.gigaAMV3)?.value
+        gigaAM.plan(steps: [1])
     }
 
     private func resume(_ store: SpeechModelStore, onWiFi: Bool) async {
@@ -108,13 +108,13 @@ struct FirstModelDownloadTests {
     @Test func aStoppedDownloadCarriesOnByItselfOnWiFi() async {
         let store = makeStore()
         await stopHalfway(store)
-        #expect(store.status(of: .parakeetV3) == Self.stopped)
+        #expect(store.status(of: .gigaAMV3) == Self.stopped)
 
         await resume(store, onWiFi: true)
         await waitUntilReady(store)
 
-        #expect(store.status(of: .parakeetV3) == .ready)
-        #expect(store.selected == .parakeetV3)
+        #expect(store.status(of: .gigaAMV3) == .ready)
+        #expect(store.selected == .gigaAMV3)
     }
 
     /// What is left can still be hundreds of MB. On mobile data the "Try again" button stays.
@@ -123,21 +123,12 @@ struct FirstModelDownloadTests {
         await stopHalfway(store)
 
         await resume(store, onWiFi: false)
-        #expect(store.status(of: .parakeetV3) == Self.stopped)
+        #expect(store.status(of: .gigaAMV3) == Self.stopped)
 
         // Later, on Wi-Fi, it does.
         await resume(store, onWiFi: true)
         await waitUntilReady(store)
-        #expect(store.status(of: .parakeetV3) == .ready)
-    }
-
-    @Test func aStoppedDownloadIsLeftAloneOnceSomethingElseCanListen() async {
-        let store = makeStore(openAIKey: true)
-        await stopHalfway(store)
-
-        await resume(store, onWiFi: true)
-
-        #expect(store.status(of: .parakeetV3) == Self.stopped)
+        #expect(store.status(of: .gigaAMV3) == .ready)
     }
 
     @Test func itStartsByItselfOnlyOnWiFiWithRoomToSpare() {
@@ -149,7 +140,7 @@ struct FirstModelDownloadTests {
 
     /// The download starts without a question, so the welcome pages have to name its size first.
     @Test func theWelcomePagesNameTheSizeOfTheDownload() throws {
-        let size = try #require(FirstModelDownload.model.sizeLabel)
+        let size = try #require(SpeechModel.gigaAMV3.sizeLabel)
         let captions = OnboardingPage.consent.tiles.compactMap(\.caption).map { String(localized: $0) }
         #expect(captions.contains { $0.contains(size) })
     }

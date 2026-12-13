@@ -1,0 +1,85 @@
+{
+  "baseURL": "https://huggingface.co/maxhlv/gigaam-v3-coreml/resolve/db44a79c2244cb9eb8178e383bd1ee92ec7fea25/",
+  "files": [
+    {
+      "path": "Encoder.mlmodelc/analytics/coremldata.bin",
+      "size": 243,
+      "sha256": "b4b561e6c481e48c778f19100509138f9ee8c53dccf926fd09f33d27642135a0"
+    },
+    {
+      "path": "Encoder.mlmodelc/coremldata.bin",
+      "size": 433,
+      "sha256": "a03c232a6e7bd6240284d9539330b49d6f2311b3741aa3771183551a61557c48"
+    },
+    {
+      "path": "Encoder.mlmodelc/metadata.json",
+      "size": 2161,
+      "sha256": "a9f0537e8f77dd2f525e92fdf8bb42580d0e631435c0db7b68c4ba6a45f38308"
+    },
+    {
+      "path": "Encoder.mlmodelc/model.mil",
+      "size": 590289,
+      "sha256": "6fcf5df2136d1e33eca106b76460fb9d5a687626197c43773d3ae40234a8f278"
+    },
+    {
+      "path": "Encoder.mlmodelc/weights/weight.bin",
+      "size": 221625664,
+      "sha256": "2afb4fbda5ab5a206d3e8614602296619c853526ecd1538f78277751d275da23"
+    },
+    {
+      "path": "JointDecision.mlmodelc/analytics/coremldata.bin",
+      "size": 243,
+      "sha256": "3f1e32aae76b25d377c7ac328cacb776b438ec2e041093f2674ac81c89283da2"
+    },
+    {
+      "path": "JointDecision.mlmodelc/coremldata.bin",
+      "size": 444,
+      "sha256": "48cd136cba5a3cbdca74eb0f67ea3cbbfa4193f5595b0f7e4aff4ccbf8473767"
+    },
+    {
+      "path": "JointDecision.mlmodelc/metadata.json",
+      "size": 2259,
+      "sha256": "5d63a5d44473a51631315b2ff358f8bb0cb9de3e9a046a97365cbab3bec4985c"
+    },
+    {
+      "path": "JointDecision.mlmodelc/model.mil",
+      "size": 6885,
+      "sha256": "311d740aed366837af47398dcc93852c6466252abf880d714fc049135ff1738e"
+    },
+    {
+      "path": "JointDecision.mlmodelc/weights/weight.bin",
+      "size": 685058,
+      "sha256": "75da0fdfbe8370a8c95d1e3819d4896a9ceb8674fd12fc6c40156e68c0eb1739"
+    },
+    {
+      "path": "Predictor.mlmodelc/analytics/coremldata.bin",
+      "size": 243,
+      "sha256": "4dbc3d9583f12df8575a519b00182d5c19b1f23cc8e4beef74972c7c59f18fde"
+    },
+    {
+      "path": "Predictor.mlmodelc/coremldata.bin",
+      "size": 491,
+      "sha256": "7f29c4b0ada83298235104a90170b433ed61549c17cfe860327d62cb428fa5e0"
+    },
+    {
+      "path": "Predictor.mlmodelc/metadata.json",
+      "size": 3121,
+      "sha256": "98dbc92c7238d3afaecc356a09a6b1a4d777af96c8a85ea3ae3b284a632af4fa"
+    },
+    {
+      "path": "Predictor.mlmodelc/model.mil",
+      "size": 9339,
+      "sha256": "8bc8eea428cadc55aa47855f7ec2d90791f7452890a482345b744db7206dde39"
+    },
+    {
+      "path": "Predictor.mlmodelc/weights/weight.bin",
+      "size": 1160000,
+      "sha256": "3404b36092a5d96a15327ecdcf7aa31be0cedb80157b770f36c1be114b6e8ca6"
+    },
+    {
+      "path": "vocab.txt",
+      "size": 13354,
+      "sha256": "39abae20e692998290c574e606f11a9edef2902a1995463fcff63d1490cf22b7"
+    }
+  ]
+}

@@ -2,8 +2,7 @@ import Foundation
 
 /// One set-up guide, as data. `TutorialView` draws every guide the same way.
 ///
-/// iOS only lets text reach the clipboard from a shortcut while another app is in front, so
-/// setting up is two things: get the "Open Dictation" shortcut, then choose where to run it from.
+/// Create the GigaDictation shortcut, then choose where to run it from.
 /// The wording follows iOS 27. Check it against the iPhone's own screens before changing it.
 struct Tutorial: Identifiable, Sendable {
     /// A short name, used to tell the guides apart in code and in UI tests.
@@ -17,7 +16,7 @@ struct Tutorial: Identifiable, Sendable {
 
     /// The shortcut's name, as the Shortcuts app shows it. The ready-made one carries it and the
     /// by-hand guide ends by giving it, so every guide can ask for it by name.
-    static let shortcutName = "Open Dictation"
+    static let shortcutName = "GigaDictation"
 
     /// The places a dictation can be started from, best first. An iPhone without an
     /// Action Button is not offered one, so there Control Center leads.
@@ -45,7 +44,7 @@ struct Tutorial: Identifiable, Sendable {
             TutorialStep(
                 picture: .actionPicker,
                 pictureDescription: "The Action Button screen showing Shortcut. The Choose a Shortcut button has a frame around it.",
-                text: "Swipe to Shortcut. Tap Choose a Shortcut, then Open Dictation.",
+                text: "Swipe to Shortcut. Tap Choose a Shortcut, then GigaDictation.",
                 screenshot: .actionButtonShortcutChoice),
         ],
         result: "Hold. Talk. Hold again. Paste.")
@@ -84,8 +83,8 @@ struct Tutorial: Identifiable, Sendable {
                 text: "Tap\u{00A0}− on a bottom button, then\u{00A0}+."),
             TutorialStep(
                 picture: .myShortcuts,
-                pictureDescription: "My Shortcuts with the Open Dictation shortcut highlighted",
-                text: "Tap Run Shortcut. Choose Open Dictation, under My Shortcuts."),
+                pictureDescription: "My Shortcuts with the GigaDictation shortcut highlighted",
+                text: "Tap Run Shortcut. Choose GigaDictation, under My Shortcuts."),
         ],
         result: "Hold it. Talk. Hold it again. Paste.")
 
@@ -106,12 +105,10 @@ struct Tutorial: Identifiable, Sendable {
             TutorialStep(
                 picture: .list(highlighted: 2),
                 pictureDescription: "A list with its last row highlighted",
-                text: "Scroll down to Shortcuts. Pick Open Dictation."),
+                text: "Scroll down to Shortcuts. Pick GigaDictation."),
         ],
         result: "Double tap. Talk. Double tap. Paste.")
 
-    /// The fallback for when the ready-made shortcut cannot be opened. It ends with the same
-    /// name, so the other guides read the same whichever way the shortcut was made.
     static let makeShortcut = Tutorial(
         id: "makeShortcut",
         title: "Make the shortcut",
@@ -122,21 +119,27 @@ struct Tutorial: Identifiable, Sendable {
                 text: "Open Shortcuts. Tap\u{00A0}+. If it asks you to describe a shortcut, tap Edit."),
             TutorialStep(
                 picture: .toggleAction,
-                pictureDescription: "The Toggle Dictation action",
-                text: "Search for Toggle Dictation. Tap it."),
-            TutorialStep(
-                picture: .ifAction,
-                pictureDescription: "The If action under Toggle Dictation",
-                text: "Search for If. Tap it. Then tap “is” and choose “has any value”."),
-            TutorialStep(
-                picture: .copyInsideIf,
-                pictureDescription: "The Copy to Clipboard action moved up into the If",
-                text: "Search for Copy to Clipboard. Tap it, then drag it up, to just under If."),
+                pictureDescription: "The Toggle GigaDictation action",
+                text: "In Search at the bottom, add Toggle GigaDictation. Turn off Open When Run in the action."),
+        ] + clipboardSteps + [
             TutorialStep(
                 picture: .rename,
                 pictureDescription: "The shortcut's name being changed",
-                text: "Tap the name at the top, then Rename. Type Open Dictation."),
+                text: "Tap the name at the top, then Rename. Type GigaDictation, then tap Back to save."),
         ])
+
+    private static var clipboardSteps: [TutorialStep] {
+        [
+            TutorialStep(
+                picture: .ifAction,
+                pictureDescription: "The If action under Toggle GigaDictation",
+                text: "Add If. Use the result of Toggle GigaDictation and choose “has any value”."),
+            TutorialStep(
+                picture: .copyInsideIf,
+                pictureDescription: "The Copy to Clipboard action moved up into the If",
+                text: "Add Copy to Clipboard inside If. Set its input to the result of Toggle GigaDictation."),
+        ]
+    }
 }
 
 /// Two guides are the same guide when their names match: that is all a link needs to know.
@@ -162,15 +165,15 @@ struct TutorialStep: Sendable {
     static let getShortcut = TutorialStep(
         picture: .shortcut,
         pictureDescription: "A shortcut",
-        text: "Get the shortcut",
+        text: "Make the shortcut",
         action: .getShortcut)
 
     /// The picker lists the user's own shortcuts first and apps under them. The app's own row
     /// there starts a dictation that cannot be pasted, so the words point at "My Shortcuts".
     static let chooseShortcut = TutorialStep(
         picture: .myShortcuts,
-        pictureDescription: "My Shortcuts with the Open Dictation shortcut highlighted",
-        text: "Choose Open Dictation, under My Shortcuts.")
+        pictureDescription: "My Shortcuts with the GigaDictation shortcut highlighted",
+        text: "Choose GigaDictation, under My Shortcuts.")
 }
 
 /// A real iOS screen, cropped to the part a step is about. The pictures were taken on iOS 27

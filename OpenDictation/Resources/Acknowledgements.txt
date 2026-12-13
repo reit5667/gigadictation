@@ -81,3 +81,10 @@ OpenAI, ElevenLabs, NVIDIA, Parakeet, Whisper and Hugging Face are names and tra
 
 Open Dictation itself is open source under the MIT License. Copyright (c) 2026 Danny Yakovlev.
 https://github.com/yadaniyil/open-dictation
+
+GigaAM v3 E2E RNN-T
+Copyright (c) 2026 Giga. Used under the MIT License.
+Model and tokenizer: https://huggingface.co/ai-sage/GigaAM-v3
+Core ML conversion by maxhlv: https://huggingface.co/maxhlv/gigaam-v3-coreml
+Core ML revision: db44a79c2244cb9eb8178e383bd1ee92ec7fea25
+The GigaAM MIT notice ships with the app as GigaAM-MIT.txt.

@@ -6,17 +6,27 @@ import Foundation
 /// run on the phone through FluidAudio's Core ML build of it.
 struct ParakeetEngine: LocalSpeechEngine {
     let folder: URL
+    private let bundledFolder: URL?
 
-    init(folder: URL) {
+    init(folder: URL) { self.init(folder: folder, bundledFolder: nil) }
+
+    init(folder: URL, bundledFolder: URL?) {
         self.folder = folder
+        self.bundledFolder = bundledFolder
     }
 
     /// FluidAudio's own check only looks for the model folders, which are already there halfway
     /// through a download. The marker is written once everything has arrived and loaded.
     var isDownloaded: Bool {
-        FileManager.default.fileExists(atPath: marker.path)
+        isBundled || FileManager.default.fileExists(atPath: marker.path)
             && AsrModels.modelsExist(at: modelFolder, version: .v3)
             && Self.missingFiles(in: modelFolder).isEmpty
+    }
+
+    var isBundled: Bool {
+        guard let bundled = bundledFolder else { return false }
+        return Self.missingFiles(in: bundled).isEmpty
+            && FileManager.default.fileExists(atPath: bundled.appending(path: ModelNames.ASR.vocabularyFile).path)
     }
 
     func download(progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -51,8 +61,7 @@ struct ParakeetEngine: LocalSpeechEngine {
         try loadOnce()
     }
 
-    /// Parakeet works out the language by itself and cannot be told which one to expect,
-    /// so `languageCode` is not used.
+    /// FluidAudio uses the language hint to choose the expected writing script.
     func transcribe(fileURL: URL, languageCode: String) async throws -> String {
         guard isDownloaded else { throw LocalSpeechError.notDownloaded }
         let text: String
@@ -60,10 +69,11 @@ struct ParakeetEngine: LocalSpeechEngine {
             // Loaded for this one recording and dropped at the end of this block: the model takes
             // several hundred MB, and iOS is quick to end a background app that holds that much.
             // `loadLocal` never downloads; the other loaders fetch the files again when a load fails.
-            let models = try AsrModels.loadLocal(from: modelFolder, version: .v3, configuration: Self.configuration)
+            let models = try AsrModels.loadLocal(from: localModelFolder, version: .v3, configuration: Self.configuration)
             let manager = AsrManager(models: models)
             var state = try TdtDecoderState()
-            text = try await manager.transcribe(fileURL, decoderState: &state).text
+            let language = Language(rawValue: languageCode)
+            text = try await manager.transcribe(fileURL, decoderState: &state, language: language).text
         } catch {
             throw LocalSpeechError.failed("Parakeet could not turn this into text. \(error.localizedDescription)")
         }
@@ -75,9 +85,9 @@ struct ParakeetEngine: LocalSpeechEngine {
     /// Loads the model just as a dictation does and drops it at once. What stays is the Neural
     /// Engine version iOS builds on the way, which is what makes a first load slow.
     private func loadOnce() throws {
-        guard Self.missingFiles(in: modelFolder).isEmpty else { throw LocalSpeechError.notDownloaded }
+        guard Self.missingFiles(in: localModelFolder).isEmpty else { throw LocalSpeechError.notDownloaded }
         // `loadLocal` never downloads; the other loaders fetch the files again when a load fails.
-        _ = try AsrModels.loadLocal(from: modelFolder, version: .v3, configuration: Self.configuration)
+        _ = try AsrModels.loadLocal(from: localModelFolder, version: .v3, configuration: Self.configuration)
     }
 
     // MARK: - Every file there
@@ -129,6 +139,13 @@ struct ParakeetEngine: LocalSpeechEngine {
     /// FluidAudio saves a model into a subfolder named after it.
     var modelFolder: URL {
         folder.appendingPathComponent(Repo.parakeetV3.folderName)
+    }
+
+    static let bundledAssetFolder = Bundle.main.resourceURL?.appending(path: "ParakeetV3", directoryHint: .isDirectory)
+
+    private var localModelFolder: URL {
+        if isBundled, let bundledFolder { return bundledFolder }
+        return modelFolder
     }
 
     private var marker: URL {

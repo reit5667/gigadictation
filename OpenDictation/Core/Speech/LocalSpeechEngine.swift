@@ -6,6 +6,7 @@ protocol LocalSpeechEngine: Sendable {
     init(folder: URL)
     /// True when every model file is on disk and ready to load.
     var isDownloaded: Bool { get }
+    var isBundled: Bool { get }
     /// Downloads the model files and loads the model once, so a fresh download is also prepared.
     /// `progress` receives 0...1. Safe to call again after a failure.
     func download(progress: @escaping @Sendable (Double) -> Void) async throws
@@ -18,6 +19,10 @@ protocol LocalSpeechEngine: Sendable {
     /// Loads the model, transcribes the file, then lets the model go again so the app does not
     /// sit on its memory while idle. `languageCode` is an ISO-639-1 hint, or "" to detect.
     func transcribe(fileURL: URL, languageCode: String) async throws -> String
+}
+
+extension LocalSpeechEngine {
+    var isBundled: Bool { false }
 }
 
 enum LocalSpeechError: LocalizedError, Equatable {

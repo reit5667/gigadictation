@@ -19,6 +19,7 @@ struct OneAtATime<Engine: LocalSpeechEngine>: LocalSpeechEngine {
     }
 
     var isDownloaded: Bool { engine.isDownloaded }
+    var isBundled: Bool { engine.isBundled }
 
     /// A download runs for minutes, so it does not hold the queue: a dictation with another
     /// model goes on meanwhile.

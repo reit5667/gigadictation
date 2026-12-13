@@ -15,7 +15,7 @@ import os
 ///   The app then still prepares when it comes to the front, and when a dictation starts.
 enum BackgroundPreparation {
     /// Also in `BGTaskSchedulerPermittedIdentifiers` (project.yml): iOS refuses any other name.
-    static let identifier = "dev.yako.open-dictation.prepare-model"
+    static let identifier = "com.vsharavin.gigadictation.prepare-model"
 
     /// After a window, the next one is asked for no sooner than this, so a phone on the charger
     /// does not wake the app again and again.
@@ -24,11 +24,11 @@ enum BackgroundPreparation {
     /// When the last window began, in `UserDefaults`, so the pause holds across launches.
     static let lastWindowKey = "backgroundPreparation.lastWindow"
 
-    private static let log = Logger(subsystem: "dev.yako.open-dictation", category: "prepare")
+    private static let log = Logger(subsystem: "com.vsharavin.gigadictation", category: "prepare")
 
     /// Talks to iOS off the main thread, so a dictation start does not wait for it, and in order,
     /// so a request taken back is not asked for again by an older call.
-    private static let queue = DispatchQueue(label: "dev.yako.open-dictation.background-preparation", qos: .utility)
+    private static let queue = DispatchQueue(label: "com.vsharavin.gigadictation.background-preparation", qos: .utility)
 
     /// Call while the app launches: iOS only takes the handler then.
     static func register() {

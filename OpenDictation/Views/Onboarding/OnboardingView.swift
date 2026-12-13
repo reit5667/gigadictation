@@ -55,7 +55,7 @@ struct OnboardingView: View {
 
     /// Stores the agreement, then lets iOS ask for the microphone while the reason is fresh.
     private func agree() {
-        OnboardingState.standard.agreeToCloudProcessing()
+        OnboardingState.standard.finishOnboarding()
         isFinishing = true
         Task {
             if AVAudioApplication.shared.recordPermission == .undetermined {

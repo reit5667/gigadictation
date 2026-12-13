@@ -37,7 +37,6 @@ struct BackgroundPreparationTests {
     // MARK: - What a window does
 
     private final class World {
-        var keys: Set<SpeechModel> = []
         var freeBytes: Int64 = 20_000_000_000
     }
 
@@ -47,7 +46,7 @@ struct BackgroundPreparationTests {
     private func makeStore(selected: SpeechModel = .parakeetV3, notes: PreparedModels = .scratch()) -> SpeechModelStore {
         SpeechModelStore(
             engines: [.parakeetV3: parakeet], selected: selected,
-            hasKey: { [world] in world.keys.contains($0) }, save: { _ in }, prepared: notes,
+            save: { _ in }, prepared: notes,
             isInFront: { false }, freeBytes: { [world] in world.freeBytes })
     }
 
@@ -79,8 +78,7 @@ struct BackgroundPreparationTests {
     }
 
     @Test func noWindowIsWantedWithoutWork() async {
-        // A cloud model, with its key saved.
-        world.keys = [.openAI]
+        // A restored selection whose files are missing.
         #expect(!makeStore(selected: .openAI).needsChargingWindow)
 
         // The model in use, already prepared on this version.

@@ -32,24 +32,22 @@ struct DictationStopwatchTests {
         #expect(DictationStopwatch.seconds(ofAudioAt: text) == nil)
     }
 
-    @Test func aDictationWithATextStepGetsEveryNumber() throws {
+    @Test func aLocalDictationRecordsBothSteps() throws {
         let recording = try makeRecording(seconds: 3)
         let date = StatsTestSupport.date("2026-10-11T09:00:00Z")
 
-        var stopwatch = DictationStopwatch(provider: .elevenLabs)
+        var stopwatch = DictationStopwatch(provider: .gigaAMV3)
         stopwatch.speechEnded()
-        stopwatch.usage = TokenUsage(input: 312, output: 41)
-        stopwatch.speechDollars = 0.0012
         stopwatch.textEnded()
         let record = try #require(stopwatch.record(text: "Hello there, world.", recording: recording, date: date))
 
         #expect(record.date == date)
-        #expect(record.provider == .elevenLabs)
+        #expect(record.provider == .gigaAMV3)
         #expect(record.audioSeconds == 3)
         #expect(record.words == 3)
-        #expect(record.inputTokens == 312)
-        #expect(record.outputTokens == 41)
-        #expect(record.speechDollars == 0.0012)
+        #expect(record.inputTokens == nil)
+        #expect(record.outputTokens == nil)
+        #expect(record.speechDollars == nil)
         // Nothing was waited for here, so both steps took next to no time.
         #expect((0..<1).contains(record.speechSeconds))
         #expect((0..<1).contains(try #require(record.textSeconds)))

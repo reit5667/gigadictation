@@ -48,9 +48,9 @@ struct TutorialTests {
         #expect(Tutorial.makeShortcut.steps.count <= 5)
     }
 
-    /// The ready-made shortcut is called "Open Dictation", so that is the name to look for.
+    /// The manually created shortcut is called "GigaDictation", so that is the name to look for.
     @Test func everyGuideEndsByChoosingTheShortcutByItsName() {
-        #expect(Tutorial.shortcutName == "Open Dictation")
+        #expect(Tutorial.shortcutName == "GigaDictation")
         for tutorial in triggers + [.makeShortcut] {
             let last = words(of: tutorial).last ?? ""
             #expect(last.contains(Tutorial.shortcutName), "\(tutorial.id)")
@@ -68,7 +68,8 @@ struct TutorialTests {
     @Test func makingItByHandNeedsNoShortcutFirst() {
         #expect(Tutorial.makeShortcut.steps.allSatisfy { $0.text != nil && $0.action == nil })
         let all = words(of: .makeShortcut).joined(separator: " ")
-        #expect(all.contains("Toggle Dictation"))
+        #expect(all.contains("Toggle GigaDictation"))
+        #expect(all.contains("Turn off Open When Run"))
         #expect(all.contains("has any value"))
         #expect(all.contains("Copy to Clipboard"))
     }
@@ -103,19 +104,13 @@ struct TutorialTests {
         #expect(Tutorial.actionButton != Tutorial.controlCenter)
     }
 
-    @Test func theShortcutLinkIsAnICloudShortcut() throws {
-        let link = try #require(AppLinks.dictateShortcut)
-        #expect(link.scheme == "https")
-        #expect(link.host() == "www.icloud.com")
-        #expect(link.path().hasPrefix("/shortcuts/"))
-    }
-
     @Test func everyProviderShowsItsMakersLogo() {
         #expect(SpeechModel.openAI.logo.asset == "OpenAILogo")
         #expect(SpeechModel.whisperLargeTurbo.logo.asset == "OpenAILogo")
         #expect(SpeechModel.elevenLabs.logo.asset == "ElevenLabsLogo")
         #expect(SpeechModel.parakeetV3.logo.asset == "NvidiaLogo")
-        for model in SpeechModel.allCases {
+        #expect(UIImage(systemName: SpeechModel.gigaAMV3.logo.asset) != nil)
+        for model in SpeechModel.allCases where model != .gigaAMV3 {
             #expect(UIImage(named: model.logo.asset) != nil, "\(model.name)")
             #expect(model.logo.label.hasSuffix("logo"), "\(model.name)")
         }

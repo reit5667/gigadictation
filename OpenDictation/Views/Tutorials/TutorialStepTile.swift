@@ -48,7 +48,7 @@ struct TutorialStepTile: View {
         case .getShortcut:
             GetShortcutButton { Text("Get") }
                 .buttonStyle(SmallPillButtonStyle())
-                .accessibilityLabel("Get the shortcut")
+                .accessibilityLabel("Make the shortcut")
                 .accessibilityIdentifier("getShortcut")
         case nil:
             EmptyView()

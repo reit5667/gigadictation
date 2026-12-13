@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Records the microphone into a small AAC file that OpenAI accepts as-is.
+/// Records the microphone into mono AAC for local transcription.
 @MainActor
 final class AudioRecorder {
     struct Recording: Sendable {
