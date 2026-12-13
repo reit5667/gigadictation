@@ -55,8 +55,11 @@ one, stop with the Notes shortcut to send the text to your file.
 - **Action Button:** Settings → Action Button → Shortcut → `GigaDictation`.
 - **AssistiveTouch (on-screen button):** Settings → Accessibility → Touch →
   AssistiveTouch → Custom Actions. Set **Single-Tap** to `GigaDictation` and
-  **Long Press** to `GigaDictation Notes`. Double-Tap is not a good choice: the single-tap
-  action also fires, and the recording starts and stops at once.
+  **Double-Tap** to `GigaDictation Notes`. Either tap starts the recording. To stop, one tap
+  puts the text on the clipboard, and two taps also add it to your notes file (and to the
+  clipboard too, as long as the Notes shortcut keeps its Copy to Clipboard step). With both
+  taps assigned, iOS waits a moment after the first tap to see if a second one follows, so
+  a start by single tap is slightly delayed.
 - Any other way to run a shortcut works too, such as Back Tap or Control Center.
 
 ## Run it on your own iPhone
@@ -193,9 +196,12 @@ error and propose a fix before trying something else.
 
 - **Action Button:** Настройки → Action Button → Команда → `GigaDictation`.
 - **AssistiveTouch (экранная кнопка):** Настройки → Универсальный доступ → Касание →
-  AssistiveTouch → Свои действия. **Одно касание** — `GigaDictation`, **Долгое нажатие** —
-  `GigaDictation Notes`. Двойное касание не подходит: срабатывает ещё и действие одного
-  касания, и запись сразу включается и выключается.
+  AssistiveTouch → Свои действия. **Одно касание** — `GigaDictation`, **Двойное касание** —
+  `GigaDictation Notes`. Запись начинается любым из касаний. Чтобы остановить: одно касание
+  кладёт текст в буфер обмена, два касания ещё и добавляют его в файл заметок (и в буфер тоже,
+  пока в Команде для заметок остаётся шаг «Скопировать в буфер обмена»). Когда назначены оба
+  касания, iOS после первого ненадолго ждёт второго, поэтому старт одним касанием чуть
+  задерживается.
 - Подойдёт и любой другой способ запуска Команды, например Back Tap или Пункт управления.
 
 ## Запуск на своём iPhone
