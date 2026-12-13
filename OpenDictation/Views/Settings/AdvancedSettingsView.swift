@@ -40,9 +40,6 @@ struct AdvancedSettingsView: View {
             Section {
                 Button("Clear recent dictations", role: .destructive) {
                     DictationController.shared.history.clear()
-                    #if DICTATION_KEYBOARD
-                    try? LatestDictation.shared?.clear()
-                    #endif
                 }
             } footer: {
                 Text("Removes the Recent list from the main screen.")

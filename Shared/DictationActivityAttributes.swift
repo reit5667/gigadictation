@@ -15,6 +15,8 @@ struct DictationActivityAttributes: ActivityAttributes {
         var startedAt: Date
         /// A short preview of the text, or the error message.
         var detail: String?
+        /// After a dictation that was meant for the notes file: true when it was added, false when not.
+        var savedToNotes: Bool?
         /// While recording: the sentence that says which language to speak, such as "Speak English".
         var prompt: String?
         /// While recording: a short mark of that language for the small island, such as "EN".

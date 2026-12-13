@@ -15,7 +15,6 @@ This is a fork of [Open Dictation](https://github.com/yadaniyil/open-dictation)
 - **Fully local dictation**: the cloud transcription and text-rewriting paths are removed.
 - **Notes file**: a dictation can also be appended as one line to a single file in a
   folder you pick, such as an Obsidian vault in iCloud Drive.
-- **Keyboard extension** that inserts the latest dictation directly.
 
 Models and code keep their original licenses; see ACKNOWLEDGEMENTS.md.
 
@@ -68,6 +67,9 @@ English and also the notes file. Every mix works:
 | double tap | single tap | English | clipboard |
 | double tap | double tap | English | clipboard and notes file |
 
+When the text was added to your notes file, the Dynamic Island says "Copied and saved to
+notes", and "Copied, not saved to notes" if the file could not be written.
+
 While recording, the Dynamic Island and the Lock Screen tell you which language to speak
 ("Speak English" or "Говорите по-русски"), and a small **RU** or **EN** sits next to the
 microphone.
@@ -108,8 +110,7 @@ You need a Mac with Xcode 27 or newer, an iPhone on iOS 26 or newer, and
 4. Generate the Xcode project:
 
    ```sh
-   xcodegen generate                              # app only
-   xcodegen generate --spec project-keyboard.yml  # app with the keyboard extension
+   xcodegen generate
    ```
 
 5. Open the generated `.xcodeproj`, select your iPhone and press Run. The first time,
@@ -144,8 +145,7 @@ iPhone". Work through the terminal and do not ask me to do what you can do yours
    ask me to sign in under Xcode > Settings > Accounts). If you cannot find it, ask me for it.
    Create Config/Local.xcconfig from Config/Local.example.xcconfig with that team id. Never
    commit this file.
-4. Ask me whether I want the keyboard extension. If yes run
-   `xcodegen generate --spec project-keyboard.yml`, otherwise `xcodegen generate`.
+4. Run `xcodegen generate`.
 5. Run the tests on a simulator, then build for my iPhone with xcodebuild and
    -allowProvisioningUpdates, and install it with `xcrun devicectl`. The iPhone must be
    connected by cable or paired over Wi-Fi, unlocked, and in Developer Mode. If it is not, tell me
@@ -158,6 +158,12 @@ Rules: never enter or ask for my Apple ID password, never push anything to git, 
 change anything outside this folder except installing XcodeGen. If a step fails, show me the
 error and propose a fix before trying something else.
 ```
+
+## Limits
+
+- **No automatic typing into other apps.** iOS lets only a custom keyboard do that, and
+  this project deliberately has no third keyboard: you keep your usual ones. The text lands
+  on the clipboard (and in your notes file if you want), and you paste it yourself.
 
 ## Notes
 
@@ -182,7 +188,6 @@ error and propose a fix before trying something else.
 - **Всё локально**: облачное распознавание и облачная обработка текста удалены.
 - **Файл заметок**: диктовку можно дописывать одной строкой в один файл в выбранной папке,
   например в хранилище Obsidian в iCloud Drive.
-- **Расширение клавиатуры**, которое вставляет последнюю диктовку.
 
 Модели и код сохраняют свои исходные лицензии, см. ACKNOWLEDGEMENTS.md.
 
@@ -233,6 +238,9 @@ error and propose a fix before trying something else.
 | двойное касание | одно касание | английский | буфер |
 | двойное касание | двойное касание | английский | буфер и файл заметок |
 
+Когда текст добавлен в файл заметок, Dynamic Island пишет «Copied and saved to notes», а если
+файл записать не удалось, — «Copied, not saved to notes».
+
 Во время записи Dynamic Island и экран блокировки подсказывают, на каком языке говорить
 («Говорите по-русски» или «Speak English»), а рядом с микрофоном стоит метка **RU** или **EN**.
 
@@ -272,8 +280,7 @@ error and propose a fix before trying something else.
 4. Сгенерируйте проект:
 
    ```sh
-   xcodegen generate                              # только приложение
-   xcodegen generate --spec project-keyboard.yml  # приложение с расширением клавиатуры
+   xcodegen generate
    ```
 
 5. Откройте созданный `.xcodeproj`, выберите свой iPhone и нажмите Run. В первый раз включите на
@@ -305,8 +312,7 @@ iPhone". Work through the terminal and do not ask me to do what you can do yours
    ask me to sign in under Xcode > Settings > Accounts). If you cannot find it, ask me for it.
    Create Config/Local.xcconfig from Config/Local.example.xcconfig with that team id. Never
    commit this file.
-4. Ask me whether I want the keyboard extension. If yes run
-   `xcodegen generate --spec project-keyboard.yml`, otherwise `xcodegen generate`.
+4. Run `xcodegen generate`.
 5. Run the tests on a simulator, then build for my iPhone with xcodebuild and
    -allowProvisioningUpdates, and install it with `xcrun devicectl`. The iPhone must be
    connected by cable or paired over Wi-Fi, unlocked, and in Developer Mode. If it is not, tell me
@@ -319,6 +325,12 @@ Rules: never enter or ask for my Apple ID password, never push anything to git, 
 change anything outside this folder except installing XcodeGen. If a step fails, show me the
 error and propose a fix before trying something else.
 ```
+
+## Ограничения
+
+- **Текст сам в чужие приложения не вставляется.** В iOS это умеет только своя клавиатура, а у
+  этого проекта сознательно нет третьей клавиатуры: остаются ваши привычные. Текст попадает
+  в буфер обмена (и в файл заметок, если нужно), а вставляете вы его сами.
 
 ## Примечания
 

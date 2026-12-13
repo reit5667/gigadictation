@@ -6,4 +6,4 @@ The app puts the finished text on the system clipboard and keeps recent transcri
 
 The system clipboard, Shortcuts, the app you paste into, and device backups follow their own settings. When you choose to download a model, the model host receives the ordinary connection information needed to transfer files. Model downloads do not include audio or transcripts. A build with both model folders included can start offline.
 
-The optional GigaDictation keyboard reads the latest completed transcript from a local App Group and inserts it only when you tap the keyboard’s dictation button. It does not request Full Access. Clearing recent dictations also removes the text available to the keyboard.
+If you choose a notes folder in **Settings → Advanced → Notes file**, the app keeps access to that folder and adds each dictation you send there as one line at the end of one file. The text stays on your device and in whatever sync service holds that folder, such as iCloud Drive. Turn it off in the same place.

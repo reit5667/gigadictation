@@ -248,17 +248,12 @@ final class DictationController {
             guard !text.isEmpty else { throw LocalSpeechError.noSpeech }
             stopwatch.textEnded()
 
-            #if DICTATION_KEYBOARD
-            do {
-                try LatestDictation.shared?.publish(text)
-            } catch {
-                Self.log.error("Could not share the latest dictation with the keyboard: \(error.localizedDescription, privacy: .public)")
-            }
-            #endif
             copyToClipboard(text)
             var noteFailure: String?
+            var savedToNotes: Bool?
             if addsToNotes {
-                do { try NoteInbox.append(text) } catch {
+                do { try NoteInbox.append(text); savedToNotes = true } catch {
+                    savedToNotes = false
                     Self.log.error("Could not add the dictation to the notes file: \(error.localizedDescription, privacy: .public)")
                     noteFailure = "Not added to your notes file. \(error.localizedDescription)"
                 }
@@ -284,8 +279,8 @@ final class DictationController {
             addsToNotes = false
             speechModels.oneRecordModel = nil
             phase = .idle
-            lastMessage = .copied(note: noteFailure)
-            await closeActivity(.copied, startedAt: startedAt, detail: text)
+            lastMessage = .copied(note: noteFailure ?? (savedToNotes == true ? "Copied and saved to your notes file." : nil))
+            await closeActivity(.copied, startedAt: startedAt, detail: text, savedToNotes: savedToNotes)
             return text
         } catch {
             switch error {
@@ -372,11 +367,13 @@ final class DictationController {
 
     /// Shows the result in the Dynamic Island for a moment, then takes the activity away.
     private func closeActivity(
-        _ phase: DictationActivityAttributes.ContentState.Phase, startedAt: Date, detail: String
+        _ phase: DictationActivityAttributes.ContentState.Phase, startedAt: Date, detail: String,
+        savedToNotes: Bool? = nil
     ) async {
         guard let activity else { return }
-        let state = DictationActivityAttributes.ContentState(
+        var state = DictationActivityAttributes.ContentState(
             phase: phase, startedAt: startedAt, detail: String(detail.prefix(160)))
+        state.savedToNotes = savedToNotes
         await activity.update(state)
 
         closingActivityTask = Task { [weak self] in

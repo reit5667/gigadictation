@@ -36,4 +36,4 @@ for file in $FILES; do
 done
 
 echo
-echo "Done. Next: xcodegen generate (add --spec project-keyboard.yml for the keyboard)."
+echo "Done. Next: xcodegen generate."

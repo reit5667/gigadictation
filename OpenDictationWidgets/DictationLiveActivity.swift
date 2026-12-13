@@ -43,7 +43,10 @@ struct DictationLiveActivity: Widget {
                 switch state.phase {
                 case .recording: ElapsedTime(since: state.startedAt).frame(maxWidth: 42)
                 case .transcribing: ProgressView().tint(.white)
-                case .copied: Text("Copied").font(.caption2.weight(.semibold)).foregroundStyle(state.phase.tint)
+                case .copied:
+                    Text(state.savedToNotes == true ? "Saved" : "Copied")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(state.savedToNotes == false ? Color.yellow : state.phase.tint)
                 case .failed: Text("Failed").font(.caption2.weight(.semibold)).foregroundStyle(state.phase.tint)
                 }
             } minimal: {
@@ -153,7 +156,12 @@ private struct ElapsedTime: View {
 private extension DictationActivityAttributes.ContentState {
     /// While recording, the language to speak, so a shortcut that picks one says which.
     var headline: String {
-        phase == .recording ? (prompt ?? phase.title) : phase.title
+        switch (phase, savedToNotes) {
+        case (.recording, _): prompt ?? phase.title
+        case (.copied, true?): "Copied and saved to notes"
+        case (.copied, false?): "Copied, not saved to notes"
+        default: phase.title
+        }
     }
 }
 
