@@ -18,6 +18,10 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
     /// (first-time microphone permission, model setup, or iOS refusing the microphone in the background).
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
+    /// Decided by the run that stops the recording. Off, the text only goes back to the Shortcut.
+    @Parameter(title: "Add to Notes File", description: "Also adds the text to the notes file chosen in the app.", default: false)
+    var addToNotes: Bool
+
     @available(iOS 27.0, *)
     static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
@@ -28,7 +32,7 @@ struct ToggleDictationIntent: AudioRecordingIntent, LiveActivityIntent {
         // Only a failed start is worth coming to the front for. A failed stop keeps the recording available for retry.
         let wasStarting = controller.phase == .idle
         do {
-            switch try await controller.toggleFromIntent() {
+            switch try await controller.toggleFromIntent(addToNotes: addToNotes) {
             case .started: return .result(value: nil)
             case .finished(let text): return .result(value: text)
             }

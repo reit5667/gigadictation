@@ -34,7 +34,7 @@ struct AdvancedSettingsView: View {
             } header: {
                 Text("Notes file")
             } footer: {
-                Text("Every dictation is also added as a new line at the end of one file in this folder, for example your Obsidian vault. The file is created if it is missing.")
+                Text("A dictation is added as a new line at the end of one file in this folder, for example your Obsidian vault, when its Shortcut turns on \"Add to Notes File\". The file is created if it is missing.")
             }
 
             Section {

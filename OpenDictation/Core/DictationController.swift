@@ -68,6 +68,9 @@ final class DictationController {
     private var limitTask: Task<Void, Never>?
     private var interruptionObserver: (any NSObjectProtocol)?
     private var clipboardRetry: ClipboardRetry?
+    /// Set by the shortcut run that stops the recording: this dictation also goes to the notes file.
+    /// Kept until the text is done, so a retry of a failed recording still goes there.
+    private var addsToNotes = false
     private let unsent = UnsentRecording.standard
 
     private init() {
@@ -104,7 +107,7 @@ final class DictationController {
 
     /// For the Action Button. iOS gives an intent about 30 seconds, so a slow answer is not waited
     /// for: the work carries on and the text lands in the app's Recent list.
-    func toggleFromIntent() async throws -> Outcome {
+    func toggleFromIntent(addToNotes: Bool = false) async throws -> Outcome {
         switch phase {
         case .idle:
             try start(requireLiveActivity: true)
@@ -114,6 +117,7 @@ final class DictationController {
         case .recording:
             let stop = ContinuousClock.now
             let model = speechModels.selected
+            addsToNotes = addToNotes
             let work = Task { try await self.finish() }
             let text = try await Self.value(of: work, within: .seconds(25))
             let elapsed = ContinuousClock.now - stop
@@ -140,6 +144,7 @@ final class DictationController {
     ///   Live Activity is showing, so the intent refuses to record without one.
     func start(requireLiveActivity: Bool = false) throws {
         guard phase == .idle else { throw DictationError.busy }
+        addsToNotes = false
         do {
             guard OnboardingState.hasCompletedOnboarding else { throw DictationError.needsFirstSteps }
             guard speechModels.canListen else { throw speechModels.unavailableError }
@@ -251,7 +256,7 @@ final class DictationController {
             #endif
             copyToClipboard(text)
             var noteFailure: String?
-            if NoteInbox.isOn {
+            if addsToNotes {
                 do { try NoteInbox.append(text) } catch {
                     Self.log.error("Could not add the dictation to the notes file: \(error.localizedDescription, privacy: .public)")
                     noteFailure = "Not added to your notes file. \(error.localizedDescription)"
@@ -275,6 +280,7 @@ final class DictationController {
             }
             if fileURL == unsent.url { hasUnsentRecording = false }
 
+            addsToNotes = false
             phase = .idle
             lastMessage = .copied(note: noteFailure)
             await closeActivity(.copied, startedAt: startedAt, detail: text)
